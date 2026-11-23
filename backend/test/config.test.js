@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import path from "node:path";
 import { configuration } from "../src/config.js";
 
 const production = {
@@ -81,7 +82,10 @@ test("Vercel production uses deployment hosts, HTTPS and writable scratch media"
     "https://skillconnect-preview-abc.vercel.app",
   );
   assert.equal(config.trustProxy, 1);
-  assert.equal(config.mediaDir, "/tmp/skillconnect-media");
+  assert.equal(
+  config.mediaDir,
+  path.resolve("/tmp/skillconnect-media"),
+);
   assert.equal(config.vercel, true);
 });
 
