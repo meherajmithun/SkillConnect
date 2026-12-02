@@ -45,18 +45,21 @@ void main() {
 
   test('HTTPS update preserves an explicitly saved HTTPS server', () async {
     const saved = 'https://custom-api.example/api/';
-    FlutterSecureStorage.setMockInitialValues({'server_url': saved});
+    FlutterSecureStorage.setMockInitialValues({
+      'server_url': saved,
+      'managed_api_url': Api.baseUrl,
+    });
     final api = Api();
     await api.initialize();
     expect(api.serverUrl, saved);
     expect(await api.storage.read(key: 'server_url'), saved);
   }, skip: !Api.baseUrl.startsWith('https://'));
 
-  test('new deployment retires the saved Render API and its tokens', () async {
+  test('new deployment replaces a saved server once', () async {
     FlutterSecureStorage.setMockInitialValues({
-      'server_url': 'https://skillconnect-api-6bwr.onrender.com/api/',
-      'access': 'old-render-access-token',
-      'refresh': 'old-render-refresh-token',
+      'server_url': 'https://old.example.com/api/',
+      'access': 'old-access-token',
+      'refresh': 'old-refresh-token',
     });
     final api = Api();
     await api.initialize();
@@ -64,7 +67,28 @@ void main() {
     expect(await api.storage.read(key: 'server_url'), Api.baseUrl);
     expect(await api.storage.read(key: 'access'), isNull);
     expect(await api.storage.read(key: 'refresh'), isNull);
-  }, skip: Api.baseUrl == 'https://skillconnect-api-6bwr.onrender.com/api/');
+    await api.storage.write(
+      key: 'server_url',
+      value: 'https://custom.example.com/api/',
+    );
+    final reopened = Api();
+    await reopened.initialize();
+    expect(reopened.serverUrl, 'https://custom.example.com/api/');
+  }, skip: !const bool.fromEnvironment('RESET_SAVED_SERVER'));
+
+  testWidgets('server connection is available before account creation', (
+    tester,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final api = Api();
+    await api.initialize();
+    await tester.pumpWidget(SkillConnectApp(api: api));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Server connection'));
+    await tester.pumpAndSettle();
+    expect(find.text('Test connection & save'), findsOneWidget);
+    expect(find.text(Api.baseUrl), findsOneWidget);
+  });
 
   testWidgets('Live build ignores saved demo mode and removes demo controls', (
     tester,

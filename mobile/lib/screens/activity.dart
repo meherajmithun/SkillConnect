@@ -451,7 +451,7 @@ class BookingCard extends StatelessWidget {
           return null;
         }
         if (!context.mounted) return null;
-        return showDialog<Json>(
+        return await showDialog<Json>(
           context: context,
           builder: (dialogContext) => AlertDialog(
             title: const Text('Choose a new appointment'),
@@ -500,7 +500,13 @@ class BookingCard extends StatelessWidget {
       initialTime: const TimeOfDay(hour: 10, minute: 0),
     );
     if (time == null || !context.mounted) return null;
-    final start = DateTime(day.year, day.month, day.day, time.hour, time.minute);
+    final start = DateTime(
+      day.year,
+      day.month,
+      day.day,
+      time.hour,
+      time.minute,
+    );
     if (!start.isAfter(DateTime.now())) {
       showMessage(context, 'Choose a future appointment time.');
       return null;
@@ -610,7 +616,8 @@ class BookingCard extends StatelessWidget {
                 Builder(
                   builder: (context) {
                     final request = b['reschedule_request'] as Json;
-                    final mine = request['requested_by'] ==
+                    final mine =
+                        request['requested_by'] ==
                         (api.isProfessional ? 'professional' : 'customer');
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -620,9 +627,7 @@ class BookingCard extends StatelessWidget {
                           style: Theme.of(context).textTheme.titleSmall,
                         ),
                         Text(
-                          mine
-                              ? 'Waiting for the other person to reply.'
-                              : 'The other person is asking to change the time.',
+                          mine ? 'Waiting for the other person to reply.' : 'The other person is asking to change the time.',
                         ),
                         const Gap(8),
                         Wrap(

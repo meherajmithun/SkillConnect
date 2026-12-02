@@ -48,7 +48,7 @@ Start at frame 01 in Figma Present mode. Use Next and Back in the bottom right. 
 | Marketplace logic | `backend/src/marketplace.js`: discovery, public profiles, quotation revisions, booking conflicts/transitions, private messages, reviews, promotions and metrics |
 | Supporting backend | Authentication routes, relational schema, database adapter, catalogue, uploads, administration, payment and push modules; seed/import/server/configuration responsibilities |
 | Staff surface | `backend/public/index.html` and administration script structure |
-| Delivery and checks | `render.yaml`, `compose.yaml`, `.github/workflows/ci.yml`, app manifest/version configuration and existing test coverage inventory |
+| Delivery and checks | `compose.yaml`, `.github/workflows/ci.yml`, app manifest/version configuration and existing test coverage inventory |
 | Design and documentation | README, project structure/state, proposal coverage, faculty demo, branding, role audit and Sprint 1 requirements/flows/stakeholders/planning |
 | Visual assets | Original app icon, generated icon family, discovery/results screenshots and WBS artwork |
 

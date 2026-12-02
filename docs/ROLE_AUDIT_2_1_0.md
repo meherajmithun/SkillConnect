@@ -61,7 +61,7 @@ with a mocked transport. Native push requires Firebase configuration and a
 worker; the live APK currently uses in-app notifications. Online payments require
 SSLCommerz merchant settings; manual administrator confirmation remains available.
 Those external providers were not provisioned or tested with real transactions.
-The free Render filesystem is ephemeral, so uploaded photos can disappear after
+An ephemeral hosting filesystem can lose uploaded photos after
 a restart or redeploy; persistent hosting/storage remains a deployment decision.
 
 The initial service area catalogue is Mirpur, Dhanmondi and Uttara. Administrators

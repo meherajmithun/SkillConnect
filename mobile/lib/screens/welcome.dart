@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../ui.dart';
 import 'account.dart';
+import 'server.dart';
 
 const _night = Color(0xFF071824);
 const _ice = Color(0xFFF4F8FF);
@@ -69,6 +70,24 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     onProfessional: () => openAuth('professional'),
                   )
                 : _Cover(key: const ValueKey('cover'), onContinue: showRoles),
+          ),
+        ),
+        SafeArea(
+          child: Align(
+            alignment: Alignment.topRight,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 12, top: 8),
+              child: IconButton.filledTonal(
+                tooltip: 'Server connection',
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ServerScreen(api: widget.api),
+                  ),
+                ),
+                icon: const Icon(Icons.link_rounded),
+              ),
+            ),
           ),
         ),
       ],

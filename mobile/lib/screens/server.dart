@@ -85,10 +85,10 @@ class _ServerScreenState extends State<ServerScreen> {
         ],
         const SectionTitle(
           'Server connection',
-          subtitle: 'For a shared test build, use the server address provided by the person hosting SkillConnect.',
+          subtitle: 'Enter the API address from your own deployment.',
         ),
         const Text(
-          'On the same Wi-Fi, enter the hosting computer’s local address. For use from anywhere, connect to an HTTPS server.',
+          'For use on your phone from anywhere, use an HTTPS address ending in /api/.',
         ),
         const Gap(24),
         TextField(

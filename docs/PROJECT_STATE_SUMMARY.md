@@ -14,7 +14,7 @@ Codebase review | 14 October 2026 | Flutter app v2.1.0+10
 | Backend | Node.js 22+ / Express 5 modular REST API covers authentication, catalogue, marketplace, uploads, payments and administration. It enforces ownership, role permissions, booking transitions, overlapping-slot protection, quote revisions and one review per completed booking. Messaging currently polls every 15 seconds. |
 | Database | Shared relational schema for PostgreSQL and SQLite, with foreign keys, unique/check constraints, a booking index and transactional writes. Records cover accounts, services/areas, profiles, portfolios, slots, quotes, bookings, reviews, promotions/payments, messages, notifications and sessions. Schema initialization, legacy import and catalogue setup exist. Photos are outside the database. |
 | Security & administration | JWT access/refresh sessions, refresh rotation/revocation, scrypt password hashing, secure device storage, persisted rate limits and validated image uploads. Staff can activate accounts, verify professionals, moderate reviews/reports, manage reference data and confirm promotion payments. |
-| Integrations & delivery | SMTP recovery/verification, Firebase push worker and SSLCommerz promotion checkout are implemented but require credentials and live validation. Manual payment confirmation and in-app notifications exist. Docker/PostgreSQL setup, Render deployment configuration, CI and Android APKs are present; release signing currently uses the debug key. |
+| Integrations & delivery | SMTP recovery/verification, Firebase push worker and SSLCommerz promotion checkout are implemented but require credentials and live validation. Manual payment confirmation and in-app notifications exist. Docker/PostgreSQL setup, CI and Android APKs are present; release signing currently uses the debug key. |
 
 ### Verification from this review
 
@@ -28,7 +28,7 @@ Codebase review | 14 October 2026 | Flutter app v2.1.0+10
 
 ### 1. Make deployment durable — highest priority
 
-The Render configuration has no persistent media disk; uploads use local files. Add persistent storage or object storage, database/media backups and a tested restore process. Add health/error monitoring and a continuously managed push worker. Use a dedicated Android release key. This makes the existing product dependable for ongoing use.
+The API stores uploaded photos on its local filesystem. Add persistent storage or object storage, database/media backups and a tested restore process. Add health/error monitoring and a continuously managed push worker. Use a dedicated Android release key. This makes the existing product dependable for ongoing use.
 
 ### 2. Complete real integration and user acceptance testing
 
@@ -52,4 +52,4 @@ Add live location/geocoding and route distance, instant messaging updates instea
 
 Reviewed active Flutter/API source, SQL schema, test suites, CI, deployment files and project documentation. Assessment reflects the current working tree; it is not a production security audit or a live-service certification.
 
-Key sources: mobile/lib/; backend/src/{app,auth,marketplace,db,schema,uploads,payments,push-worker,admin}.js; mobile/android/app/build.gradle.kts; .github/workflows/ci.yml; compose.yaml; render.yaml; docs/PROPOSAL_COVERAGE.md; docs/ROLE_AUDIT_2_1_0.md.
+Key sources: mobile/lib/; backend/src/{app,auth,marketplace,db,schema,uploads,payments,push-worker,admin}.js; mobile/android/app/build.gradle.kts; .github/workflows/ci.yml; compose.yaml; docs/PROPOSAL_COVERAGE.md; docs/ROLE_AUDIT_2_1_0.md.

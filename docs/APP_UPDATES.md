@@ -1,4 +1,11 @@
-# App updates · version 2.1.0
+# App updates · version 2.1.4
+
+Version 2.1.4, build 14, uses the supplied glossy handshake and shop artwork
+for the Android, iOS, and web app icons and the in-app brand image. The live
+Android APK is `dist/SkillConnect-v2.1.4.apk`; this is a historical build.
+For a new deployment, build an APK with your own API URL.
+
+## Earlier app updates
 
 Version 2.1.0, build 10, audits and fixes both account roles. Install
 `dist/SkillConnect-v2.1.0.apk` over the previous live APK.
@@ -21,15 +28,9 @@ See [the role audit](ROLE_AUDIT_2_1_0.md) for validation and integration limits.
 
 ## Hosted API connection in version 2.0.1
 
-Version 2.0.1, build 9, connects to the deployed Node.js API at
-`https://skillconnect-api-6bwr.onrender.com/api/`. Install
-`dist/SkillConnect-v2.0.1.apk` over the previous APK to use mobile data or any
-Wi-Fi without the computer staying on. Demo mode and cleartext HTTP are disabled.
-Saved HTTP server settings move to Render, and local-server tokens are cleared
-before using the new database. Explicitly saved HTTPS servers are preserved.
-Render requests allow 90 seconds for the free service to wake after inactivity.
-The new hosted database has no sample accounts or profiles; register real accounts
-and configure real service categories and areas through administration.
+Version 2.0.1, build 9, was made for a former hosted Node.js API. It is retained
+only as release history. A new build should point to a backend controlled by the
+project team. Demo mode and cleartext HTTP were disabled in that release.
 
 ## Earlier releases
 

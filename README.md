@@ -140,8 +140,8 @@ local development. For custom settings, copy `.env.example` to `.env` in
 | `docs/` | API, setup, deployment, and project documentation |
 | `dist/` | Built Android APKs |
 
-The current live Android build is `dist/SkillConnect-v2.1.0.apk`. See the
-[role audit and release checks](docs/ROLE_AUDIT_2_1_0.md) for what it covers.
+The APKs in `dist/` are older test builds. Build a new APK with your own API
+address using the [deployment guide](docs/OWN_ACCOUNT_DEPLOYMENT.md).
 
 ## Checks for contributors
 
@@ -161,15 +161,11 @@ flutter test
 
 ## Deployment and further reading
 
-Local development uses SQLite. Deployment can use PostgreSQL with
-[Docker Compose](compose.yaml) or the [Render Blueprint](render.yaml). Follow
-the [Render deployment guide](docs/RENDER_DEPLOYMENT.md) for hosting steps and
-free plan limits. Production also needs a strong JWT secret, HTTPS, persistent
-database and media storage, and your own Android signing key.
-
-For a single Vercel project that serves the Flutter web app, Express API, staff
-page, PostgreSQL data, and persistent portfolio images, follow the
-[Vercel deployment guide](docs/VERCEL_DEPLOYMENT.md).
+Local development uses SQLite. For a new deployment under your own account,
+follow the [own-account deployment guide](docs/OWN_ACCOUNT_DEPLOYMENT.md).
+Production needs PostgreSQL, a strong JWT secret, HTTPS, persistent media
+storage, and your own Android signing key. [Docker Compose](compose.yaml) is
+also available for a self-managed server.
 
 If you are importing an older SQLite database, follow the
 [migration notes](docs/JAVASCRIPT_MIGRATION.md) before seeding. For email,

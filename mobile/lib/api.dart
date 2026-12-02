@@ -29,13 +29,7 @@ class Api extends ChangeNotifier {
     if (configured.isNotEmpty) {
       return configured.endsWith('/') ? configured : '$configured/';
     }
-    if (kIsWeb &&
-        !const {'localhost', '127.0.0.1', '::1'}.contains(Uri.base.host)) {
-      return Uri.base.resolve('/api/').toString();
-    }
-    if (kReleaseMode) {
-      return 'https://skillconnect-api-6bwr.onrender.com/api/';
-    }
+    if (kReleaseMode) return '';
     return 'http://localhost:8000/api/';
   }
 
@@ -57,18 +51,19 @@ class Api extends ChangeNotifier {
   bool get isProfessional => user?['role'] == 'professional';
   SavedLogins get savedLogins => SavedLogins(storage, serverUrl);
 
-  // Render's free service can take about a minute to wake after inactivity.
-  static Duration _connectionTimeout(String url) => Duration(
-    seconds: Uri.parse(url).host.endsWith('.onrender.com') ? 90 : 20,
-  );
+  static Duration _connectionTimeout(String url) => const Duration(seconds: 30);
 
   Api({http.Client? client, FlutterSecureStorage? storage})
     : client = client ?? http.Client(),
       storage = storage ?? const FlutterSecureStorage();
 
-  Uri uri(String path, [Json? query]) =>
-      Uri.parse('$serverUrl$path')
-          .replace(queryParameters: query?.map((k, v) => MapEntry(k, '$v')));
+  Uri uri(String path, [Json? query]) {
+    if (serverUrl.isEmpty) {
+      throw ApiException('Set your server address in Server connection first.');
+    }
+    return Uri.parse('$serverUrl$path')
+        .replace(queryParameters: query?.map((k, v) => MapEntry(k, '$v')));
+  }
 
   Future<void> initialize() async {
     startupError = null;
@@ -78,20 +73,27 @@ class Api extends ChangeNotifier {
         themeModePreference = savedTheme!;
       }
       final savedServer = await storage.read(key: 'server_url');
+      final managedUrl = await storage.read(key: 'managed_api_url');
+      final needsNewServer =
+          const bool.fromEnvironment('RESET_SAVED_SERVER') &&
+          managedUrl != baseUrl;
       final needsHostedServer =
           !const bool.fromEnvironment('ALLOW_HTTP') &&
           Uri.parse(baseUrl).scheme == 'https' &&
           Uri.tryParse(savedServer ?? '')?.scheme == 'http';
-      final needsNewServer =
-          savedServer == 'https://skillconnect-api-6bwr.onrender.com/api/' &&
-          savedServer != baseUrl;
       serverUrl = needsHostedServer || needsNewServer
           ? baseUrl
           : savedServer ?? baseUrl;
       if (needsHostedServer || needsNewServer) {
-        // Retire tokens issued by the previous server before switching hosts.
         await clearSession();
-        await storage.write(key: 'server_url', value: serverUrl);
+        if (serverUrl.isEmpty) {
+          await storage.delete(key: 'server_url');
+        } else {
+          await storage.write(key: 'server_url', value: serverUrl);
+        }
+      }
+      if (needsNewServer) {
+        await storage.write(key: 'managed_api_url', value: baseUrl);
       }
       final savedDemo = demoAvailable
           ? await storage.read(key: 'demo_enabled')
@@ -288,7 +290,7 @@ class Api extends ChangeNotifier {
         parsed.hasFragment ||
         !parsed.path.endsWith('/api/')) {
       throw ApiException(
-        'Enter a server URL ending in /api/, for example http://192.168.1.10:8000/api/.',
+        'Enter a server URL ending in /api/, for example https://api.example.com/api/.',
       );
     }
     if (parsed.scheme == 'http' &&

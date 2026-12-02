@@ -13,6 +13,8 @@ flutter run -d chrome --web-port=8080 --dart-define=ALLOW_HTTP=true
 
 For an Android emulator, use `API_URL=http://10.0.2.2:8000/api/` as a Dart define.
 The server connection action in the app tests and saves a different backend.
+Release APKs have no preconfigured hosted server unless built with an HTTPS
+`API_URL`. See the [own-account deployment guide](../docs/OWN_ACCOUNT_DEPLOYMENT.md).
 
 Main entry: `lib/main.dart`; API/authentication: `lib/api.dart`; shared theme and
 widgets: `lib/ui.dart`; feature screens: `lib/screens/`.

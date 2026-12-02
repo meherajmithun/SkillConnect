@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { mkdir, writeFile, unlink } from "node:fs/promises";
-import { del, put } from "@vercel/blob";
 import multer from "multer";
 import sharp from "sharp";
 import { ownProfile } from "./marketplace.js";
@@ -11,9 +10,7 @@ export function uploadRoutes(app, db, config, auth) {
   const upload = multer({
     storage: multer.memoryStorage(),
     limits: {
-      // Vercel Functions accept request bodies up to 4.5 MB. Leave room for
-      // multipart fields and headers while retaining the 5 MB local limit.
-      fileSize: (config.vercel ? 4 : 5) * 1024 * 1024,
+      fileSize: 5 * 1024 * 1024,
       files: 1,
       fields: 2,
       fieldSize: 4000,
@@ -54,19 +51,6 @@ export function uploadRoutes(app, db, config, auth) {
       reject("Use a valid image smaller than the upload limit.");
     }
     const filename = `portfolio/${randomUUID()}.jpg`;
-    if (config.vercel) {
-      try {
-        const blob = await put(filename, bytes, {
-          access: "public",
-          addRandomSuffix: false,
-          contentType: "image/jpeg",
-        });
-        return blob.url;
-      } catch (error) {
-        console.error("Vercel Blob upload failed:", error.message);
-        reject("Image storage is unavailable. Try again later.", 503);
-      }
-    }
     try {
       await mkdir(path.join(config.mediaDir, "portfolio"), { recursive: true });
       await writeFile(path.join(config.mediaDir, filename), bytes, {
@@ -78,18 +62,10 @@ export function uploadRoutes(app, db, config, auth) {
       reject("Image storage is unavailable. Try again later.", 503);
     }
   }
-  const removeImage = (filename) => {
-    if (
-      config.vercel &&
-      /^https:\/\/[\w.-]+\.blob\.vercel-storage\.com\/portfolio\/[\w/-]+\.jpg$/i.test(
-        filename,
-      )
-    )
-      return del(filename).catch(() => {});
-    return /^portfolio\/[\w/-]+\.(jpg|jpeg|png|webp)$/i.test(filename)
+  const removeImage = (filename) =>
+    /^portfolio\/[\w/-]+\.(jpg|jpeg|png|webp)$/i.test(filename)
       ? unlink(path.join(config.mediaDir, filename)).catch(() => {})
       : Promise.resolve();
-  };
   app.get("/api/portfolio/", auth.authenticate, async (req, res) => {
     const rows = await db.read(async (tx) =>
       tx.all(

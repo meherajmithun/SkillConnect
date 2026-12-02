@@ -47,11 +47,13 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test
-      - run: flutter test test/live_build_test.dart --dart-define=DEMO_AVAILABLE=false --dart-define=API_URL=https://skillconnect-api-6bwr.onrender.com/api/
-      - run: flutter build apk --release --dart-define=DEMO_AVAILABLE=false --dart-define=DEMO_MODE=false --dart-define=API_URL=https://skillconnect-api-6bwr.onrender.com/api/
+      - run: flutter test test/live_build_test.dart --dart-define=DEMO_AVAILABLE=false --dart-define=RESET_SAVED_SERVER=true --dart-define=API_URL=https://api.example.com/api/
+      - run: flutter build apk --release --dart-define=DEMO_AVAILABLE=false --dart-define=DEMO_MODE=false --dart-define=RESET_SAVED_SERVER=true --dart-define="API_URL=$API_URL"
+        env:
+          API_URL: ${{ vars.API_URL }}
       - uses: actions/upload-artifact@v4
         with:
-          name: SkillConnect-live-apk
+          name: SkillConnect-android-apk
           path: mobile/build/app/outputs/flutter-apk/app-release.apk
       - run: flutter build apk --release --dart-define=DEMO_MODE=true --dart-define=ALLOW_HTTP=true --dart-define=API_URL=http://10.0.2.2:8000/api/
       - uses: actions/upload-artifact@v4
