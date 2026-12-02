@@ -288,10 +288,8 @@ class DemoStore {
           : 'day';
       final key = '${booking['id']}:${booking['scheduled_at']}:$type';
       if (rows('booking_reminders').any((r) => r['key'] == key)) continue;
-      rows('booking_reminders').add({
-        'id': nextId('booking_reminders'),
-        'key': key,
-      });
+      rows('booking_reminders')
+          .add({'id': nextId('booking_reminders'), 'key': key});
       final message = type == 'day'
           ? 'Your demo booking #${booking['id']} is coming up within 24 hours.'
           : 'Your demo booking #${booking['id']} starts in about an hour.';
@@ -299,6 +297,7 @@ class DemoStore {
       notify(byId('professionals', booking['professional'])['user'], message);
     }
   }
+
   bool participant(Json row) =>
       row['customer'] == userId ||
       byId('professionals', row['professional'])['user'] == userId;
@@ -412,19 +411,23 @@ class DemoStore {
     };
   }
 
-  bool conflicts(int professional, DateTime start, DateTime end, {int? exclude}) =>
-      rows('bookings').any((b) {
-        if (b['professional'] != professional ||
-            b['id'] == exclude ||
-            !['pending', 'accepted'].contains(b['status'])) {
-          return false;
-        }
-        final booked = DateTime.parse(b['scheduled_at']);
-        return booked.isBefore(end) &&
-            booked
-                .add(Duration(minutes: b['duration_minutes'] as int))
-                .isAfter(start);
-      });
+  bool conflicts(
+    int professional,
+    DateTime start,
+    DateTime end, {
+    int? exclude,
+  }) => rows('bookings').any((b) {
+    if (b['professional'] != professional ||
+        b['id'] == exclude ||
+        !['pending', 'accepted'].contains(b['status'])) {
+      return false;
+    }
+    final booked = DateTime.parse(b['scheduled_at']);
+    return booked.isBefore(end) &&
+        booked
+            .add(Duration(minutes: b['duration_minutes'] as int))
+            .isAfter(start);
+  });
   Json createBooking(Json body, {Json? quote}) {
     if (account()['role'] != 'customer') {
       throw ApiException('Use a customer demo account to book.');
@@ -925,9 +928,9 @@ class DemoStore {
           throw ApiException('This status change is not allowed.');
         }
         row['status'] = body['status'];
-        for (final change in rows('reschedules').where(
-          (r) => r['booking'] == row['id'] && r['status'] == 'pending',
-        )) {
+        for (final change in rows(
+          'reschedules',
+        ).where((r) => r['booking'] == row['id'] && r['status'] == 'pending')) {
           change['status'] = 'cancelled';
           change['responded_at'] = now();
         }
@@ -940,9 +943,9 @@ class DemoStore {
         return presentedRequest(kind, row);
       }
       if (parts[2] == 'reschedule') {
-        final changes = rows('reschedules').where(
-          (r) => r['booking'] == row['id'] && r['status'] == 'pending',
-        );
+        final changes = rows(
+          'reschedules',
+        ).where((r) => r['booking'] == row['id'] && r['status'] == 'pending');
         if (parts.length == 3 && method == 'POST') {
           if (row['status'] != 'accepted' ||
               !DateTime.parse(row['scheduled_at']).isAfter(DateTime.now())) {

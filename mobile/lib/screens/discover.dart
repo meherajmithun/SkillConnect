@@ -182,9 +182,24 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             child: Row(
               children: [
                 for (final (icon, title, desc, color) in [
-                  (Icons.verified_user_outlined, 'Verified Experts', 'Screened local pros', const Color(0xFF38BDF8)),
-                  (Icons.receipt_long_outlined, 'Upfront Pricing', 'Transparent estimates', const Color(0xFF34D399)),
-                  (Icons.chat_bubble_outline_rounded, 'Direct Chat', 'Message securely', const Color(0xFFF59E0B)),
+                  (
+                    Icons.verified_user_outlined,
+                    'Verified Experts',
+                    'Screened local pros',
+                    const Color(0xFF38BDF8),
+                  ),
+                  (
+                    Icons.receipt_long_outlined,
+                    'Upfront Pricing',
+                    'Transparent estimates',
+                    const Color(0xFF34D399),
+                  ),
+                  (
+                    Icons.chat_bubble_outline_rounded,
+                    'Direct Chat',
+                    'Message securely',
+                    const Color(0xFFF59E0B),
+                  ),
                 ])
                   Padding(
                     padding: const EdgeInsets.only(right: 12),
@@ -624,7 +639,10 @@ class _FeatureBadge extends StatelessWidget {
             children: [
               Text(
                 title,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
               ),
               Text(
                 subtitle,
@@ -836,7 +854,10 @@ class ProfileScreen extends StatelessWidget {
                   const Gap(8),
                   Text(
                     '${p['name']} · ${p['experience_years']} years of experience',
-                    style: const TextStyle(color: Color(0xFFC9D9EB), fontSize: 15),
+                    style: const TextStyle(
+                      color: Color(0xFFC9D9EB),
+                      fontSize: 15,
+                    ),
                   ),
                   const Gap(14),
                   Wrap(

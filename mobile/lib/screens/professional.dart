@@ -795,9 +795,7 @@ class _PromotionScreenState extends State<PromotionScreen> {
                     width: 175,
                     child: Card(
                       color: package == p['id']
-                          ? Theme.of(
-                              context,
-                            ).colorScheme.primaryContainer
+                          ? Theme.of(context).colorScheme.primaryContainer
                           : Theme.of(context).colorScheme.surface,
                       child: InkWell(
                         borderRadius: BorderRadius.circular(20),
