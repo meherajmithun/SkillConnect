@@ -29,12 +29,12 @@ class Api extends ChangeNotifier {
     if (configured.isNotEmpty) {
       return configured.endsWith('/') ? configured : '$configured/';
     }
-    if (kReleaseMode) {
-      return 'https://skillconnect-api-6bwr.onrender.com/api/';
-    }
     if (kIsWeb &&
         !const {'localhost', '127.0.0.1', '::1'}.contains(Uri.base.host)) {
       return Uri.base.resolve('/api/').toString();
+    }
+    if (kReleaseMode) {
+      return 'https://skillconnect-api-6bwr.onrender.com/api/';
     }
     return 'http://localhost:8000/api/';
   }
@@ -82,9 +82,14 @@ class Api extends ChangeNotifier {
           !const bool.fromEnvironment('ALLOW_HTTP') &&
           Uri.parse(baseUrl).scheme == 'https' &&
           Uri.tryParse(savedServer ?? '')?.scheme == 'http';
-      serverUrl = needsHostedServer ? baseUrl : savedServer ?? baseUrl;
-      if (needsHostedServer) {
-        // Retire local-server tokens before connecting to the hosted database.
+      final needsNewServer =
+          savedServer == 'https://skillconnect-api-6bwr.onrender.com/api/' &&
+          savedServer != baseUrl;
+      serverUrl = needsHostedServer || needsNewServer
+          ? baseUrl
+          : savedServer ?? baseUrl;
+      if (needsHostedServer || needsNewServer) {
+        // Retire tokens issued by the previous server before switching hosts.
         await clearSession();
         await storage.write(key: 'server_url', value: serverUrl);
       }
@@ -197,9 +202,11 @@ class Api extends ChangeNotifier {
     if (body != null) req.body = jsonEncode(body);
     http.Response response;
     try {
-      response = await http.Response.fromStream(
-        await client.send(req).timeout(_connectionTimeout(serverUrl)),
-      );
+      final streamed = await client
+          .send(req)
+          .timeout(_connectionTimeout(serverUrl));
+      response = await http.Response.fromStream(streamed)
+          .timeout(_connectionTimeout(serverUrl));
     } catch (_) {
       throw ApiException(
         'Cannot reach SkillConnect. Check your connection and API address.',

@@ -19,7 +19,15 @@ fi
 (
   cd mobile
   "${flutter_command}" pub get
-  "${flutter_command}" build web --release
+  if [[ -n "${API_URL:-}" ]]; then
+    if [[ ! "${API_URL}" =~ ^https://[^/]+/api/?$ ]]; then
+      echo "API_URL must be an HTTPS address ending in /api/." >&2
+      exit 1
+    fi
+    "${flutter_command}" build web --release --dart-define="API_URL=${API_URL}"
+  else
+    "${flutter_command}" build web --release
+  fi
 )
 
 mkdir -p public/admin

@@ -1,5 +1,27 @@
 # SkillConnect on Vercel
 
+## Frontend on Vercel, API on Railway
+
+If Railway hosts the API, set `API_URL` in the Vercel project's Production
+environment variables to its public HTTPS address ending in `/api/`, for example
+`https://YOUR-RAILWAY-DOMAIN.up.railway.app/api/`. Redeploy the Vercel frontend
+after setting it: Flutter embeds this URL when it builds. Without `API_URL`, the
+web app calls `/api/` on Vercel, which only works when the Vercel API Function
+and its database are configured as described below.
+
+On Railway, set `CORS_ALLOWED_ORIGINS` to the exact Vercel site origin, such as
+`https://YOUR-PROJECT.vercel.app` (no trailing slash). Add any custom domain as
+another comma-separated origin. Set `ALLOWED_HOSTS` to the Railway public
+hostname and `PUBLIC_ORIGIN` to its HTTPS origin unless your Railway deployment
+already supplies them. Set `TRUST_PROXY=1` so the API recognizes Railway's
+HTTPS proxy. Open `https://YOUR-RAILWAY-DOMAIN.up.railway.app/api/health/` on
+the phone first; it should return JSON with `"status":"ok"`.
+
+If a phone has saved the former Render server address, the updated web app
+switches it to the new build's API URL and signs out the old session. A different
+saved HTTPS server remains an explicit choice: use **Server connection → Test
+connection & save** to switch it.
+
 This repository is configured as one Vercel project:
 
 - `/` serves the compiled Flutter web app.

@@ -52,6 +52,20 @@ void main() {
     expect(await api.storage.read(key: 'server_url'), saved);
   }, skip: !Api.baseUrl.startsWith('https://'));
 
+  test('new deployment retires the saved Render API and its tokens', () async {
+    FlutterSecureStorage.setMockInitialValues({
+      'server_url': 'https://skillconnect-api-6bwr.onrender.com/api/',
+      'access': 'old-render-access-token',
+      'refresh': 'old-render-refresh-token',
+    });
+    final api = Api();
+    await api.initialize();
+    expect(api.serverUrl, Api.baseUrl);
+    expect(await api.storage.read(key: 'server_url'), Api.baseUrl);
+    expect(await api.storage.read(key: 'access'), isNull);
+    expect(await api.storage.read(key: 'refresh'), isNull);
+  }, skip: Api.baseUrl == 'https://skillconnect-api-6bwr.onrender.com/api/');
+
   testWidgets('Live build ignores saved demo mode and removes demo controls', (
     tester,
   ) async {
