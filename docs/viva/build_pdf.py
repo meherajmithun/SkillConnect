@@ -22,7 +22,13 @@ from reportlab.platypus.tableofcontents import TableOfContents
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-SOURCE = HERE / "SkillConnect_Viva_Guide.md"
+SOURCES = [
+    HERE / "01_Quick_Revision.md",
+    HERE / "02_Requirements_and_Modeling.md",
+    HERE / "03_Planning_and_Development.md",
+    HERE / "04_Testing_Architecture_and_Defense.md",
+    HERE / "05_Appendices.md",
+]
 NAVY = colors.HexColor("#123653")
 TEAL = colors.HexColor("#087f82")
 INK = colors.HexColor("#202f3b")
@@ -228,8 +234,8 @@ def cover(total, core, quick=False):
 
 
 def main():
-    text, total, core = number_questions(SOURCE.read_text())
-    SOURCE.write_text(text)
+    source_text = "\n\n".join(source.read_text() for source in SOURCES)
+    text, total, core = number_questions(source_text)
     toc = TableOfContents()
     toc.levelStyles = [ParagraphStyle("ContentsV", fontName="Helvetica",
         fontSize=10.2, leading=15, textColor=INK, leftIndent=0,

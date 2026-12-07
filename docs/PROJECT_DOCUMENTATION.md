@@ -44,7 +44,7 @@ The lab SRS and overview are preserved under [`lab-reports/`](lab-reports/). The
 | API endpoint reference | [API documentation](API.md) |
 | Proposal-to-code scope check | [Proposal coverage](PROPOSAL_COVERAGE.md) |
 | Project status and future work | [Project state summary](PROJECT_STATE_SUMMARY.md), [improvement roadmap](IMPROVEMENT_ROADMAP.md) |
-| Viva study material | [SWE viva guide](viva/SkillConnect_SWE_Viva_Guide.md) |
+| Viva study material | [Viva folder index](viva/README.md) |
 
 ## Source of truth and maintenance
 
