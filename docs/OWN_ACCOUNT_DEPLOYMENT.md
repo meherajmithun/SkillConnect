@@ -62,29 +62,27 @@ upload photos. See [Railway volumes](https://docs.railway.com/volumes).
 
 ## 4. Build and install the Android APK
 
-From the `mobile` directory, replace the example hostname with your new API
-hostname:
+The production URL is set in `mobile/lib/api.dart`. Confirm it is the URL of
+the backend you control before building. From the `mobile` directory:
 
 ```sh
 flutter pub get
-flutter build apk --release --build-name=2.1.5 --build-number=15 \
+flutter build apk --release \
   --dart-define=DEMO_AVAILABLE=false \
-  --dart-define=DEMO_MODE=false \
-  --dart-define=RESET_SAVED_SERVER=true \
-  --dart-define=API_URL=https://YOUR-API-HOST/api/
+  --dart-define=DEMO_MODE=false
 ```
 
 Install `mobile/build/app/outputs/flutter-apk/app-release.apk` on your phone.
 The new build clears tokens and saved server settings from the previous
-deployment once. If the APK's signing key differs from the installed one,
+deployment. If the APK's signing key differs from the installed one,
 Android will refuse to update it; sign with the same key or uninstall the old
 APK first. Uninstalling deletes the app's local settings. The current Gradle
 configuration uses a development key, so configure a team-owned signing key
 for a final release.
 
 Open the app, create a customer account, then create a professional account
-with a different email. The welcome screen's link icon opens **Server
-connection** if you need to inspect or change the API URL. An installed APK
+with a different email. Release builds connect automatically and hide server
+settings; debug builds retain the server connection screen. An installed APK
 does not use a web frontend.
 
 ## 5. Optional administration and email

@@ -1,5 +1,13 @@
 # 1.1 Requirement analysis
 
+This implementation-aware requirements baseline expands the submitted Lab
+Experiment 03 SRS, preserved at
+[`../lab-reports/SkillConnect_SRS_Lab03.docx`](../lab-reports/SkillConnect_SRS_Lab03.docx).
+The lab SRS records the original Python/Django-or-FastAPI backend plan; the
+implemented backend is Node.js/Express, with PostgreSQL support and SQLite as
+the local default. Keep the submitted SRS unchanged and use this register for
+current acceptance criteria and traceability.
+
 ## Problem and audience
 
 Customers need a way to find local skilled service providers, compare evidence

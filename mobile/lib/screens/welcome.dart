@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../api.dart';
@@ -69,35 +70,41 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     onCustomer: () => openAuth('customer'),
                     onProfessional: () => openAuth('professional'),
                   )
-                : _Cover(key: const ValueKey('cover'), onContinue: showRoles),
+                : _Cover(
+                    key: const ValueKey('cover'),
+                    api: widget.api,
+                    onContinue: showRoles,
+                  ),
           ),
         ),
-        SafeArea(
-          child: Align(
-            alignment: Alignment.topRight,
-            child: Padding(
-              padding: const EdgeInsets.only(right: 12, top: 8),
-              child: IconButton.filledTonal(
-                tooltip: 'Server connection',
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => ServerScreen(api: widget.api),
+        if (kDebugMode)
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topRight,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 12, top: 8),
+                child: IconButton.filledTonal(
+                  tooltip: 'Server connection',
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => ServerScreen(api: widget.api),
+                    ),
                   ),
+                  icon: const Icon(Icons.link_rounded),
                 ),
-                icon: const Icon(Icons.link_rounded),
               ),
             ),
           ),
-        ),
       ],
     ),
   );
 }
 
 class _Cover extends StatelessWidget {
+  final Api api;
   final VoidCallback onContinue;
-  const _Cover({super.key, required this.onContinue});
+  const _Cover({super.key, required this.api, required this.onContinue});
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -171,6 +178,32 @@ class _Cover extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Color(0xFF8EA5B9), fontSize: 12),
                 ),
+                if (api.connecting || api.startupError != null) ...[
+                  const SizedBox(height: 18),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        children: [
+                          Text(
+                            api.connecting
+                                ? 'Connecting to SkillConnect…'
+                                : api.startupError!,
+                            textAlign: TextAlign.center,
+                          ),
+                          if (api.connecting)
+                            const LinearProgressIndicator()
+                          else
+                            TextButton.icon(
+                              onPressed: api.initialize,
+                              icon: const Icon(Icons.refresh_rounded),
+                              label: const Text('Try again'),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

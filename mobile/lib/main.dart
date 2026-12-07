@@ -94,7 +94,18 @@ class _SkillConnectAppState extends State<SkillConnectApp> {
                     ),
                     api: widget.api,
                   )
-          : const Scaffold(body: Center(child: CircularProgressIndicator())),
+          : const Scaffold(
+              body: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircularProgressIndicator(),
+                    SizedBox(height: 16),
+                    Text('Connecting to SkillConnect…'),
+                  ],
+                ),
+              ),
+            ),
     ),
   );
 }

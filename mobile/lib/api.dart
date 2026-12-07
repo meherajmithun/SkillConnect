@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -19,29 +20,48 @@ class ApiException implements Exception {
 }
 
 class Api extends ChangeNotifier {
+  static const productionBaseUrl =
+      'https://skillconnectbackend-production-ad02a376.up.railway.app/api/';
   static const demoAvailable = bool.fromEnvironment(
     'DEMO_AVAILABLE',
-    defaultValue: true,
+    defaultValue: !kReleaseMode,
+  );
+  static const verifyApiOnStartup = bool.fromEnvironment(
+    'VERIFY_API_ON_STARTUP',
+    defaultValue: kReleaseMode,
   );
   late final PushService push = PushService(this);
-  static String _defaultBaseUrl() {
-    const configured = String.fromEnvironment('API_URL');
+  static String baseUrlForBuild({
+    required bool release,
+    required String configured,
+  }) {
+    if (release) return productionBaseUrl;
     if (configured.isNotEmpty) {
       return configured.endsWith('/') ? configured : '$configured/';
     }
-    if (kReleaseMode) return '';
     return 'http://localhost:8000/api/';
   }
 
-  static final String baseUrl = _defaultBaseUrl();
+  static final String baseUrl = baseUrlForBuild(
+    release: kReleaseMode,
+    configured: const String.fromEnvironment('API_URL'),
+  );
+  static String serverUrlForBuild({
+    required bool release,
+    required String savedUrl,
+  }) => release ? productionBaseUrl : savedUrl;
   final http.Client client;
-  String serverUrl = baseUrl;
+  String _serverUrl = baseUrl;
+  String get serverUrl =>
+      serverUrlForBuild(release: kReleaseMode, savedUrl: _serverUrl);
+  set serverUrl(String value) => _serverUrl = value;
   final FlutterSecureStorage storage;
   String? _access;
   String? _refresh;
   Future<void>? _refreshing;
   Json? user;
   bool ready = false;
+  bool connecting = false;
   String? startupError;
   bool demoMode = false;
   int demoGeneration = 0;
@@ -66,7 +86,10 @@ class Api extends ChangeNotifier {
   }
 
   Future<void> initialize() async {
+    if (connecting) return;
+    connecting = true;
     startupError = null;
+    notifyListeners();
     try {
       final savedTheme = await storage.read(key: 'theme_mode');
       if (const {'system', 'light', 'dark'}.contains(savedTheme)) {
@@ -74,26 +97,38 @@ class Api extends ChangeNotifier {
       }
       final savedServer = await storage.read(key: 'server_url');
       final managedUrl = await storage.read(key: 'managed_api_url');
-      final needsNewServer =
-          const bool.fromEnvironment('RESET_SAVED_SERVER') &&
-          managedUrl != baseUrl;
-      final needsHostedServer =
-          !const bool.fromEnvironment('ALLOW_HTTP') &&
-          Uri.parse(baseUrl).scheme == 'https' &&
-          Uri.tryParse(savedServer ?? '')?.scheme == 'http';
-      serverUrl = needsHostedServer || needsNewServer
-          ? baseUrl
-          : savedServer ?? baseUrl;
-      if (needsHostedServer || needsNewServer) {
-        await clearSession();
-        if (serverUrl.isEmpty) {
-          await storage.delete(key: 'server_url');
-        } else {
-          await storage.write(key: 'server_url', value: serverUrl);
+      if (kReleaseMode) {
+        serverUrl = baseUrl;
+        if (managedUrl != baseUrl ||
+            savedServer != null && savedServer != baseUrl) {
+          await clearSession();
         }
-      }
-      if (needsNewServer) {
-        await storage.write(key: 'managed_api_url', value: baseUrl);
+        if (savedServer != null) await storage.delete(key: 'server_url');
+        if (managedUrl != baseUrl) {
+          await storage.write(key: 'managed_api_url', value: baseUrl);
+        }
+      } else {
+        final needsNewServer =
+            const bool.fromEnvironment('RESET_SAVED_SERVER') &&
+            managedUrl != baseUrl;
+        final needsHostedServer =
+            !const bool.fromEnvironment('ALLOW_HTTP') &&
+            Uri.parse(baseUrl).scheme == 'https' &&
+            Uri.tryParse(savedServer ?? '')?.scheme == 'http';
+        serverUrl = needsHostedServer || needsNewServer
+            ? baseUrl
+            : savedServer ?? baseUrl;
+        if (needsHostedServer || needsNewServer) {
+          await clearSession();
+          if (serverUrl.isEmpty) {
+            await storage.delete(key: 'server_url');
+          } else {
+            await storage.write(key: 'server_url', value: serverUrl);
+          }
+        }
+        if (needsNewServer) {
+          await storage.write(key: 'managed_api_url', value: baseUrl);
+        }
       }
       final savedDemo = demoAvailable
           ? await storage.read(key: 'demo_enabled')
@@ -103,6 +138,7 @@ class Api extends ChangeNotifier {
         await startDemo();
         return;
       }
+      if (verifyApiOnStartup) await verifyConnection();
       await push.initialize();
       _access = await storage.read(key: 'access');
       _refresh = await storage.read(key: 'refresh');
@@ -111,9 +147,14 @@ class Api extends ChangeNotifier {
         await push.restoreForUser();
       }
     } catch (e) {
-      startupError = 'Could not restore your session. Try again when the server is available.';
+      startupError = e is ApiException && e.status == 401
+          ? 'Your session expired. Please sign in again.'
+          : e is ApiException
+          ? e.message
+          : 'Could not connect to SkillConnect. Check your internet connection and try again.';
       if (e is ApiException && e.status == 401) await clearSession();
     } finally {
+      connecting = false;
       ready = true;
       notifyListeners();
     }
@@ -124,6 +165,13 @@ class Api extends ChangeNotifier {
     themeModePreference = mode;
     notifyListeners();
     await storage.write(key: 'theme_mode', value: mode);
+  }
+
+  Future<void> verifyConnection() async {
+    final health = await get('health/');
+    if (health is! Map || health['service'] != 'SkillConnect') {
+      throw ApiException('The server returned an unexpected response.');
+    }
   }
 
   dynamic decode(http.Response response) {
@@ -169,9 +217,15 @@ class Api extends ChangeNotifier {
       _access = data['access'];
       _refresh = data['refresh'] ?? _refresh;
       await saveTokens();
+    } on TimeoutException {
+      throw ApiException('Connection timed out. Please try again.');
     } on ApiException catch (e) {
       if (e.status == 401) await clearSession();
       rethrow;
+    } catch (_) {
+      throw ApiException(
+        'Cannot reach SkillConnect. Check your internet connection and try again.',
+      );
     }
   }
 
@@ -204,14 +258,15 @@ class Api extends ChangeNotifier {
     if (body != null) req.body = jsonEncode(body);
     http.Response response;
     try {
-      final streamed = await client
+      response = await client
           .send(req)
+          .then(http.Response.fromStream)
           .timeout(_connectionTimeout(serverUrl));
-      response = await http.Response.fromStream(streamed)
-          .timeout(_connectionTimeout(serverUrl));
+    } on TimeoutException {
+      throw ApiException('Connection timed out. Please try again.');
     } catch (_) {
       throw ApiException(
-        'Cannot reach SkillConnect. Check your connection and API address.',
+        'Cannot reach SkillConnect. Check your internet connection and try again.',
       );
     }
     if (response.statusCode == 401 && _refresh != null && retry) {
@@ -279,6 +334,9 @@ class Api extends ChangeNotifier {
   }
 
   Future<void> changeServer(String value) async {
+    if (!kDebugMode) {
+      throw ApiException('Server settings are unavailable in this build.');
+    }
     var url = value.trim();
     if (!url.endsWith('/')) url += '/';
     final parsed = Uri.tryParse(url);
@@ -380,9 +438,10 @@ class Api extends ChangeNotifier {
     }
     try {
       return decode(
-        await http.Response.fromStream(
-          await client.send(req).timeout(const Duration(seconds: 30)),
-        ),
+        await client
+            .send(req)
+            .then(http.Response.fromStream)
+            .timeout(_connectionTimeout(serverUrl)),
       );
     } on ApiException {
       rethrow;

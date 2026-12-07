@@ -228,7 +228,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       ),
                       const Gap(8),
                       const Text(
-                        'You can view the app layout. Connect to a server to load services, areas and professionals.',
+                        'Check your internet connection, then try again to load services and professionals.',
                       ),
                       const Gap(8),
                       TextButton.icon(

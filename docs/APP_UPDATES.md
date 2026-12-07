@@ -1,11 +1,17 @@
-# App updates · version 2.1.4
+# App updates · version 2.1.6
+
+Version 2.1.6, build 16, connects the installed APK directly to the team's
+Railway API. Release builds ignore old saved server URLs and hide server
+settings. Startup checks the API and offers a retry if it is unavailable;
+requests time out with a clear message. The release APK is
+`dist/SkillConnect-v2.1.6-production.apk`.
+
+## Earlier app updates
 
 Version 2.1.4, build 14, uses the supplied glossy handshake and shop artwork
 for the Android, iOS, and web app icons and the in-app brand image. The live
 Android APK is `dist/SkillConnect-v2.1.4.apk`; this is a historical build.
 For a new deployment, build an APK with your own API URL.
-
-## Earlier app updates
 
 Version 2.1.0, build 10, audits and fixes both account roles. Install
 `dist/SkillConnect-v2.1.0.apk` over the previous live APK.

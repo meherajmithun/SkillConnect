@@ -140,8 +140,9 @@ local development. For custom settings, copy `.env.example` to `.env` in
 | `docs/` | API, setup, deployment, and project documentation |
 | `dist/` | Built Android APKs |
 
-The APKs in `dist/` are older test builds. Build a new APK with your own API
-address using the [deployment guide](docs/OWN_ACCOUNT_DEPLOYMENT.md).
+The current Android release is `dist/SkillConnect-v2.1.6-production.apk`. It
+connects automatically to the team's Railway API. See the
+[Android installation guide](docs/ANDROID_SHARING.md).
 
 ## Checks for contributors
 
@@ -171,6 +172,8 @@ If you are importing an older SQLite database, follow the
 [migration notes](docs/JAVASCRIPT_MIGRATION.md) before seeding. For email,
 push notifications, and payments, configure the corresponding credentials;
 local email codes appear in the backend terminal by default.
+
+Project documentation index: [SkillConnect documentation](docs/PROJECT_DOCUMENTATION.md).
 
 More detail: [API](docs/API.md),
 [project structure](docs/PROJECT_STRUCTURE.md),

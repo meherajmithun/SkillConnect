@@ -52,7 +52,7 @@ class BrandIcon extends StatelessWidget {
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(size * .24),
     child: Image.asset(
-      'assets/icon/skillconnect-icon-v2.png',
+      'assets/icon/skillconnect-icon-v3.png',
       width: size,
       height: size,
       fit: BoxFit.cover,
@@ -71,7 +71,9 @@ ThemeData appTheme({Brightness brightness = Brightness.light}) {
     surface: dark ? const Color(0xFF142231) : Colors.white,
   );
   final background = dark ? const Color(0xFF0C1722) : mist;
-  final outline = dark ? const Color(0xFF405267) : const Color(0xFFD5DFEC);
+  final outline = dark
+      ? const Color(0xFF405267)
+      : const Color(0xFFD5DFEC);
 
   return ThemeData(
     useMaterial3: true,
@@ -105,7 +107,11 @@ ThemeData appTheme({Brightness brightness = Brightness.light}) {
         color: scheme.onSurface,
         letterSpacing: -.2,
       ),
-      bodyLarge: TextStyle(fontSize: 16, color: scheme.onSurface, height: 1.5),
+      bodyLarge: TextStyle(
+        fontSize: 16,
+        color: scheme.onSurface,
+        height: 1.5,
+      ),
       bodyMedium: TextStyle(
         fontSize: 14,
         color: scheme.onSurface,
@@ -174,9 +180,7 @@ ThemeData appTheme({Brightness brightness = Brightness.light}) {
     navigationBarTheme: NavigationBarThemeData(
       elevation: 0,
       backgroundColor: dark ? const Color(0xFF0F1B2B) : Colors.white,
-      indicatorColor: (dark ? const Color(0xFFADC6FF) : blue).withValues(
-        alpha: .18,
-      ),
+      indicatorColor: (dark ? const Color(0xFFADC6FF) : blue).withValues(alpha: .18),
     ),
   );
 }
@@ -260,10 +264,7 @@ class SectionTitle extends StatelessWidget {
                 ),
               ),
               Expanded(
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
+                child: Text(title, style: Theme.of(context).textTheme.titleLarge),
               ),
             ],
           ),
@@ -307,10 +308,14 @@ class Tag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: effectiveColor.withValues(alpha: dark ? .14 : .09),
+        color: effectiveColor.withValues(
+          alpha: dark ? .14 : .09,
+        ),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: effectiveColor.withValues(alpha: dark ? .30 : .20),
+          color: effectiveColor.withValues(
+            alpha: dark ? .30 : .20,
+          ),
           width: 1,
         ),
       ),
@@ -564,9 +569,9 @@ class ProfessionalCard extends StatelessWidget {
                         Text(
                           categories.map((c) => c['name']).join(' · '),
                           style: TextStyle(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurfaceVariant,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
                             fontSize: 13,
                           ),
                         ),
@@ -623,15 +628,14 @@ class ProfessionalCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: primaryColor.withValues(alpha: dark ? .16 : .08),
                       borderRadius: BorderRadius.circular(8),
