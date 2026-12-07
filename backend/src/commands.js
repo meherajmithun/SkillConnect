@@ -25,7 +25,7 @@ try {
 
     if (seedAll) {
       const password = validatePassword(
-        process.env.ADMIN_PASSWORD || "AdminPass123!",
+        process.env.ADMIN_PASSWORD || "SkillConnect@Root2026!",
         { username: "super_admin", email: "admin@example.com" },
       );
       const hash = await hashPassword(password);
@@ -79,10 +79,13 @@ try {
       const address = email(
           process.env.ADMIN_EMAIL || `${username}@example.com`,
         ),
-        password = validatePassword(process.env.ADMIN_PASSWORD, {
-          username,
-          email: address,
-        });
+        password = validatePassword(
+          process.env.ADMIN_PASSWORD || "SkillConnect@Root2026!",
+          {
+            username,
+            email: address,
+          },
+        );
 
       const rawRole = process.env.ADMIN_ROLE || "super_admin";
       if (!validRoles.includes(rawRole))

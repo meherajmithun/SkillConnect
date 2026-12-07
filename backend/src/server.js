@@ -3,6 +3,7 @@ import { openDatabase } from "./db.js";
 import { createApp } from "./app.js";
 import { initializeCatalogue } from "./catalogue.js";
 import { deliverBookingReminders } from "./reminders.js";
+import { deliverCommissionReminders } from "./marketplace.js";
 
 const config = configuration();
 const db = await openDatabase(config);
@@ -17,6 +18,7 @@ const sendReminders = async () => {
   try {
     const count = await deliverBookingReminders(db);
     if (count) console.log(`Created ${count} booking reminders.`);
+    await deliverCommissionReminders(db);
   } catch (error) {
     console.error("Booking reminder task failed:", error.code || error.name);
   }

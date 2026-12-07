@@ -101,6 +101,25 @@ export function schema(postgres) {
       amount TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('initiating','pending','paid','failed','review')),
       gateway_url TEXT NOT NULL DEFAULT '', session_key TEXT NOT NULL DEFAULT '', validation_id TEXT NOT NULL DEFAULT '', sandbox INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS commission_settings (
+      id INTEGER PRIMARY KEY CHECK(id=1), rate_percent REAL NOT NULL DEFAULT 10 CHECK(rate_percent BETWEEN 0 AND 100),
+      daily_deadline TEXT NOT NULL DEFAULT '17:00', timezone TEXT NOT NULL DEFAULT 'Asia/Dhaka'
+    );
+    INSERT INTO commission_settings (id,rate_percent,daily_deadline,timezone) VALUES (1,10,'17:00','Asia/Dhaka') ON CONFLICT(id) DO NOTHING;
+    CREATE TABLE IF NOT EXISTS commission_entries (
+      id ${id}, booking_id INTEGER NOT NULL UNIQUE REFERENCES bookings(id), professional_id INTEGER NOT NULL REFERENCES professionals(id),
+      service_amount TEXT NOT NULL, rate_percent REAL NOT NULL, commission_amount TEXT NOT NULL, due_at TEXT NOT NULL,
+      reminder_sent INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS commission_entries_professional ON commission_entries(professional_id,due_at);
+    CREATE TABLE IF NOT EXISTS commission_payments (
+      id ${id}, professional_id INTEGER NOT NULL REFERENCES professionals(id), amount TEXT NOT NULL,
+      reference TEXT NOT NULL, recorded_by INTEGER NOT NULL REFERENCES users(id), approved_at TEXT NOT NULL, created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS commission_reminders (
+      id ${id}, professional_id INTEGER NOT NULL REFERENCES professionals(id), deadline_at TEXT NOT NULL,
+      created_at TEXT NOT NULL, UNIQUE(professional_id,deadline_at)
+    );
     CREATE TABLE IF NOT EXISTS push_deliveries (
       id ${id}, notification_id INTEGER NOT NULL REFERENCES notifications(id), device_id INTEGER NOT NULL REFERENCES devices(id) ON DELETE CASCADE,
       sent_at TEXT, attempts INTEGER NOT NULL DEFAULT 0, retry_at TEXT NOT NULL, UNIQUE(notification_id,device_id)

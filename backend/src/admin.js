@@ -12,6 +12,11 @@ import {
   presentedPromotion,
   presentedRequest,
 } from "./marketplace.js";
+import {
+  commissionBalance,
+  notification,
+  localDeadline,
+} from "./marketplace.js";
 
 const resources = [
   "users",
@@ -98,6 +103,134 @@ export function adminRoutes(app, db, config, auth) {
   //  POST  promotions cancel         — finance | super_admin
 
   const anyAdmin = [authenticate, staff];
+
+  app.get("/api/admin/commission/settings/", ...anyAdmin, async (req, res) => {
+    res.json(
+      await db.read((tx) =>
+        tx.one("SELECT * FROM commission_settings WHERE id=1"),
+      ),
+    );
+  });
+  app.patch(
+    "/api/admin/commission/settings/",
+    authenticate,
+    financeOrAbove,
+    async (req, res) => {
+      const changes = {};
+      if ("rate_percent" in req.body) {
+        const rate = Number(req.body.rate_percent);
+        if (!Number.isFinite(rate) || rate < 0 || rate > 100)
+          reject("Commission rate must be between 0 and 100.");
+        changes.rate_percent = rate;
+      }
+      if ("daily_deadline" in req.body) {
+        const deadline = text(req.body.daily_deadline, "daily deadline", 5);
+        if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(deadline))
+          reject("Use a 24-hour deadline such as 17:00.");
+        changes.daily_deadline = deadline;
+      }
+      if ("timezone" in req.body) {
+        const timezone = text(req.body.timezone, "time zone", 80);
+        try {
+          new Intl.DateTimeFormat("en", { timeZone: timezone });
+        } catch {
+          reject("Enter a valid IANA time zone.");
+        }
+        changes.timezone = timezone;
+      }
+      if (!Object.keys(changes).length) reject("Supply a commission setting.");
+      res.json(
+        await db.transaction(async (tx) => {
+          await tx.query(
+            `UPDATE commission_settings SET ${Object.keys(changes)
+              .map((k) => `${k}=?`)
+              .join(",")} WHERE id=1`,
+            Object.values(changes),
+          );
+          return tx.one("SELECT * FROM commission_settings WHERE id=1");
+        }),
+      );
+    },
+  );
+  app.get("/api/admin/commissions/", ...anyAdmin, async (req, res) => {
+    const results = await db.read(async (tx) => {
+      const settings = await tx.one(
+        "SELECT daily_deadline,timezone FROM commission_settings WHERE id=1",
+      );
+      const professionals = await tx.all(
+        "SELECT p.id,p.business_name,p.user_id,u.username,u.email FROM professionals p JOIN users u ON u.id=p.user_id ORDER BY p.id DESC",
+      );
+      return Promise.all(
+        professionals.map(async (p) => {
+          const balance = await commissionBalance(tx, p.id);
+          return {
+            professional_id: p.id,
+            business_name: p.business_name,
+            username: p.username,
+            email: p.email,
+            balance: balance.toFixed(2),
+            due_at:
+              balance > 0.009
+                ? localDeadline(
+                    new Date(),
+                    settings.daily_deadline,
+                    settings.timezone,
+                  )
+                : null,
+            entries: await tx.all(
+              "SELECT id,booking_id,service_amount,rate_percent,commission_amount,due_at FROM commission_entries WHERE professional_id=? ORDER BY id DESC",
+              [p.id],
+            ),
+            payments: await tx.all(
+              "SELECT id,amount,reference,approved_at,recorded_by FROM commission_payments WHERE professional_id=? ORDER BY id DESC",
+              [p.id],
+            ),
+          };
+        }),
+      );
+    });
+    res.json({ results });
+  });
+  app.post(
+    "/api/admin/commissions/:professionalId/payments/",
+    authenticate,
+    financeOrAbove,
+    async (req, res) => {
+      if (req.body.confirm !== true)
+        reject(
+          "Confirm that the external commission payment was received and approved.",
+        );
+      const result = await db.transaction(async (tx) => {
+        const professional = await find(
+          tx,
+          "professionals",
+          req.params.professionalId,
+        );
+        const amountPaid = Number(amount(req.body.amount, 0.01));
+        const balance = await commissionBalance(tx, professional.id);
+        if (amountPaid > balance + 0.009)
+          reject("Payment exceeds the outstanding commission balance.");
+        const payment = await tx.insert("commission_payments", {
+          professional_id: professional.id,
+          amount: amountPaid.toFixed(2),
+          reference: text(req.body.reference, "payment reference", 120),
+          recorded_by: req.user.id,
+          approved_at: timestamp(),
+          created_at: timestamp(),
+        });
+        await notification(
+          tx,
+          professional.user_id,
+          `Your SkillConnect commission payment of BDT ${amountPaid.toFixed(2)} was recorded and approved.`,
+        );
+        return {
+          payment,
+          balance: (await commissionBalance(tx, professional.id)).toFixed(2),
+        };
+      });
+      res.status(201).json(result);
+    },
+  );
 
   // ── READ ──────────────────────────────────────────────────────────────────
   app.get("/api/admin/:resource/", ...anyAdmin, async (req, res) => {

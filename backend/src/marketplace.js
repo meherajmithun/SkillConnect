@@ -16,6 +16,153 @@ export const notification = (db, userId, message) =>
     message: message.slice(0, 300),
     created_at: timestamp(),
   });
+export async function commissionBalance(db, professionalId) {
+  const totals = await db.one(
+    "SELECT COALESCE(SUM(CAST(commission_amount AS REAL)),0) AS earned FROM commission_entries WHERE professional_id=?",
+    [professionalId],
+  );
+  const paid = await db.one(
+    "SELECT COALESCE(SUM(CAST(amount AS REAL)),0) AS paid FROM commission_payments WHERE professional_id=?",
+    [professionalId],
+  );
+  return Math.max(
+    0,
+    Math.round((Number(totals.earned) - Number(paid.paid)) * 100) / 100,
+  );
+}
+export async function assertCommissionClear(db, professionalId) {
+  if ((await commissionBalance(db, professionalId)) > 0.009)
+    reject(
+      "Settle your outstanding SkillConnect commission before accepting new work.",
+      403,
+    );
+}
+export function localDeadline(now, deadline, timezone) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const values = Object.fromEntries(
+    parts.map((part) => [part.type, part.value]),
+  );
+  const [hour, minute] = deadline.split(":").map(Number);
+  let target = `${values.year}-${values.month}-${values.day}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00`;
+  const localParts = (date) =>
+    Object.fromEntries(
+      new Intl.DateTimeFormat("en-CA", {
+        timeZone: timezone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hourCycle: "h23",
+      })
+        .formatToParts(date)
+        .map((part) => [part.type, part.value]),
+    );
+  const toUtc = (local) => {
+    const desired = Date.parse(`${local}Z`);
+    let guess = desired;
+    for (let i = 0; i < 2; i++) {
+      const p = localParts(new Date(guess));
+      const seen = Date.parse(
+        `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}Z`,
+      );
+      guess += desired - seen;
+    }
+    return new Date(guess);
+  };
+  let result = toUtc(target);
+  if (result <= now) {
+    const next = new Date(
+      Date.parse(`${values.year}-${values.month}-${values.day}T12:00:00Z`) +
+        86400000,
+    );
+    const nextParts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(next);
+    const n = Object.fromEntries(
+      nextParts.map((part) => [part.type, part.value]),
+    );
+    target = `${n.year}-${n.month}-${n.day}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00`;
+    result = toUtc(target);
+  }
+  return result.toISOString();
+}
+export async function recordCompletedCommission(db, booking) {
+  if (
+    await db.one("SELECT id FROM commission_entries WHERE booking_id=?", [
+      booking.id,
+    ])
+  )
+    return;
+  const settings = await db.one("SELECT * FROM commission_settings WHERE id=1");
+  const serviceAmount = Number(booking.agreed_price);
+  if (!Number.isFinite(serviceAmount) || serviceAmount <= 0)
+    reject("Enter the final service amount to complete this booking.");
+  const commission = (
+    Math.round(serviceAmount * settings.rate_percent) / 100
+  ).toFixed(2);
+  await db.insert("commission_entries", {
+    booking_id: booking.id,
+    professional_id: booking.professional_id,
+    service_amount: serviceAmount.toFixed(2),
+    rate_percent: settings.rate_percent,
+    commission_amount: commission,
+    due_at: localDeadline(
+      new Date(),
+      settings.daily_deadline,
+      settings.timezone,
+    ),
+    created_at: timestamp(),
+  });
+}
+export async function deliverCommissionReminders(db) {
+  return db.transaction(async (tx) => {
+    const now = new Date(),
+      settings = await tx.one("SELECT * FROM commission_settings WHERE id=1");
+    const deadline = localDeadline(
+      now,
+      settings.daily_deadline,
+      settings.timezone,
+    );
+    const remindAt = Date.parse(deadline) - 60 * 60 * 1000;
+    if (Math.abs(now.getTime() - remindAt) > 75_000) return 0;
+    const pros = await tx.all(
+      "SELECT id,user_id FROM professionals ORDER BY id",
+    );
+    let count = 0;
+    for (const pro of pros) {
+      if ((await commissionBalance(tx, pro.id)) <= 0.009) continue;
+      if (
+        await tx.one(
+          "SELECT id FROM commission_reminders WHERE professional_id=? AND deadline_at=?",
+          [pro.id, deadline],
+        )
+      )
+        continue;
+      await tx.insert("commission_reminders", {
+        professional_id: pro.id,
+        deadline_at: deadline,
+        created_at: timestamp(),
+      });
+      await notification(
+        tx,
+        pro.user_id,
+        "Your SkillConnect commission payment is due in one hour. Please pay outside the app and contact the administrator for confirmation.",
+      );
+      count++;
+    }
+    return count;
+  });
+}
 export async function ownProfile(db, user) {
   if (user.role !== "professional")
     reject("A professional account is required.", 403);
@@ -27,6 +174,9 @@ export async function ownProfile(db, user) {
 }
 export async function profile(db, pro, req, options = {}) {
   const user = await find(db, "users", pro.user_id);
+  const commissionLocked =
+    req.user?.id === pro.user_id &&
+    (await commissionBalance(db, pro.id)) > 0.009;
   const categories = await db.all(
     "SELECT c.id,c.name,c.icon FROM categories c JOIN professional_categories pc ON pc.category_id=c.id WHERE pc.professional_id=? AND c.active=1 ORDER BY c.name",
     [pro.id],
@@ -73,7 +223,8 @@ export async function profile(db, pro, req, options = {}) {
     experience_years: pro.experience_years,
     categories,
     areas,
-    available: Boolean(pro.available),
+    available: Boolean(pro.available) && !commissionLocked,
+    commission_locked: commissionLocked,
     schedule_enabled: Boolean(pro.schedule_enabled),
     verified: Boolean(pro.verified),
     starting_price: pro.starting_price,
@@ -91,6 +242,7 @@ export async function serviceRequest(db, body, user) {
     reject("Only customers can request services.", 403);
   const pro = await find(db, "professionals", body.professional);
   const owner = await find(db, "users", pro.user_id);
+  await assertCommissionClear(db, pro.id);
   if (!pro.available || !owner.is_active)
     reject("This professional is currently unavailable.");
   const category = integer(body.category, "service"),
@@ -489,6 +641,42 @@ export function marketplaceRoutes(app, db, config, auth) {
       ),
     ),
   );
+  app.get("/api/commission/", guard, async (req, res) =>
+    res.json(
+      await db.read(async (tx) => {
+        const pro = await ownProfile(tx, req.user),
+          settings = await tx.one(
+            "SELECT rate_percent,daily_deadline,timezone FROM commission_settings WHERE id=1",
+          );
+        const balance = await commissionBalance(tx, pro.id);
+        const entries = await tx.all(
+          "SELECT id,booking_id,service_amount,rate_percent,commission_amount,due_at,created_at FROM commission_entries WHERE professional_id=? ORDER BY id DESC LIMIT 100",
+          [pro.id],
+        );
+        const payments = await tx.all(
+          "SELECT amount,reference,approved_at FROM commission_payments WHERE professional_id=? ORDER BY id DESC LIMIT 30",
+          [pro.id],
+        );
+        return {
+          balance: balance.toFixed(2),
+          due_at:
+            balance > 0.009
+              ? localDeadline(
+                  new Date(),
+                  settings.daily_deadline,
+                  settings.timezone,
+                )
+              : null,
+          rate_percent: settings.rate_percent,
+          daily_deadline: settings.daily_deadline,
+          timezone: settings.timezone,
+          locked: balance > 0.009,
+          entries,
+          payments,
+        };
+      }),
+    ),
+  );
   app.patch("/api/profile/", guard, async (req, res) =>
     res.json(
       await db.transaction(async (tx) => {
@@ -512,7 +700,11 @@ export function marketplaceRoutes(app, db, config, auth) {
         if ("starting_price" in b)
           values.starting_price = amount(b.starting_price);
         for (const key of ["available", "schedule_enabled"])
-          if (key in b) values[key] = bool(b[key], key);
+          if (key in b) {
+            values[key] = bool(b[key], key);
+            if (key === "available" && b[key] === true)
+              await assertCommissionClear(tx, pro.id);
+          }
         const lat = "latitude" in b ? b.latitude : pro.latitude,
           lng = "longitude" in b ? b.longitude : pro.longitude;
         if (
@@ -540,6 +732,7 @@ export function marketplaceRoutes(app, db, config, auth) {
           ["area_ids", "professional_areas", "area_id", "areas"],
         ]) {
           if (!(key in b)) continue;
+          await assertCommissionClear(tx, pro.id);
           if (!Array.isArray(b[key])) reject(`Use a list for ${key}.`);
           const ids = [...new Set(b[key].map((id) => integer(id, key)))];
           for (const id of ids) {
@@ -760,10 +953,17 @@ export function marketplaceRoutes(app, db, config, auth) {
           reject("This booking status change is not allowed.");
         if (target === "accepted" && row.scheduled_at <= timestamp())
           reject("This appointment has passed.");
-        const updated = await tx.update("bookings", row.id, {
+        if (target === "accepted")
+          await assertCommissionClear(tx, row.professional_id);
+        const changes = {
           status: target,
           updated_at: timestamp(),
-        });
+        };
+        if (target === "completed")
+          changes.agreed_price = amount(req.body.final_amount, 0.01);
+        const updated = await tx.update("bookings", row.id, changes);
+        if (target === "completed")
+          await recordCompletedCommission(tx, updated);
         await tx.query(
           "UPDATE booking_reschedule_requests SET status='cancelled',responded_at=? WHERE booking_id=? AND status='pending'",
           [timestamp(), row.id],
@@ -922,6 +1122,7 @@ export function marketplaceRoutes(app, db, config, auth) {
           req.user,
         );
         if (!isPro) reject("Only the requested professional can reply.", 403);
+        await assertCommissionClear(tx, row.professional_id);
         if (await tx.one("SELECT id FROM bookings WHERE quote_id=?", [row.id]))
           reject("This estimate has already been accepted.");
         const updated = await tx.update("quotes", row.id, {

@@ -13,6 +13,7 @@ const resources = [
   "promotions",
   "packages",
   "reports",
+  "commissions",
 ];
 
 function hasRole(...roles) {
@@ -96,9 +97,43 @@ async function load() {
 
   $("add").hidden =
     !canSuper || !["categories", "areas", "packages"].includes(resource);
+  document.querySelector("#commission-settings")?.remove();
+  const settingsButton =
+    resource === "commissions" && canFinance
+      ? button("Commission settings", async () => {
+          const settings = await api("admin/commission/settings/");
+          const rate = prompt("Commission percentage", settings.rate_percent);
+          if (rate == null) return;
+          const daily_deadline = prompt(
+            "Daily deadline (HH:MM)",
+            settings.daily_deadline,
+          );
+          if (daily_deadline == null) return;
+          const timezone = prompt("IANA time zone", settings.timezone);
+          if (timezone == null) return;
+          await api("admin/commission/settings/", "PATCH", {
+            rate_percent: Number(rate),
+            daily_deadline,
+            timezone,
+          });
+          await refresh();
+        })
+      : null;
+  if (settingsButton) {
+    settingsButton.id = "commission-settings";
+    $("add").after(settingsButton);
+  }
   const keys = data.results.length
     ? Object.keys(data.results[0]).filter(
-        (k) => !["password", "user_id", "created_at", "updated_at"].includes(k),
+        (k) =>
+          ![
+            "password",
+            "user_id",
+            "created_at",
+            "updated_at",
+            "entries",
+            "payments",
+          ].includes(k),
       )
     : ["id"];
   $("columns").replaceChildren();
@@ -170,6 +205,32 @@ async function load() {
             await refresh();
           }),
         );
+    }
+    if (resource === "commissions" && canFinance && Number(row.balance) > 0) {
+      actions.append(
+        button("Record and approve payment", async () => {
+          const amount = prompt("Amount received (BDT)", row.balance);
+          if (amount == null) return;
+          const reference = prompt("External payment reference / receipt", "");
+          if (reference == null || !reference.trim()) return;
+          if (
+            !confirm(
+              `Confirm receipt and approve BDT ${amount} for ${row.business_name}?`,
+            )
+          )
+            return;
+          await api(
+            `admin/commissions/${row.professional_id}/payments/`,
+            "POST",
+            {
+              amount: Number(amount),
+              reference,
+              confirm: true,
+            },
+          );
+          await refresh();
+        }),
+      );
     }
     if (["categories", "areas", "packages"].includes(resource) && canSuper)
       actions.append(

@@ -745,9 +745,44 @@ class BookingCard extends StatelessWidget {
                         ),
                       );
                       if (confirmed != true) return;
-                      await api.post('bookings/${b['id']}/status/', {
-                        'status': target,
-                      });
+                      final body = <String, dynamic>{'status': target};
+                      if (target == 'completed') {
+                        final amount = await showDialog<String>(
+                          context: context,
+                          builder: (context) {
+                            final controller = TextEditingController();
+                            return AlertDialog(
+                              title: const Text('Final service amount'),
+                              content: TextField(
+                                controller: controller,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                decoration: const InputDecoration(
+                                  labelText: 'Amount received (BDT)',
+                                ),
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(context),
+                                  child: const Text('Cancel'),
+                                ),
+                                FilledButton(
+                                  onPressed: () => Navigator.pop(
+                                    context,
+                                    controller.text.trim(),
+                                  ),
+                                  child: const Text('Continue'),
+                                ),
+                              ],
+                            );
+                          },
+                        );
+                        if (amount == null || amount.isEmpty) return;
+                        body['final_amount'] = amount;
+                      }
+                      await api.post('bookings/${b['id']}/status/', body);
                       reload();
                     },
                   ),

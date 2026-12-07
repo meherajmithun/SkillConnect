@@ -124,6 +124,15 @@ ADMIN_PASSWORD='choose-a-strong-admin-password' npm run admin
 
 Then sign in at <http://localhost:8000/admin/>. Staff can manage accounts,
 verification, categories, areas, reviews, promotions, and reports.
+For a fresh local database, the default credentials are `admin` /
+`SkillConnect@Root2026!` (role: `super_admin`). Set `ADMIN_PASSWORD` to a
+private password when creating an account for a shared or deployed environment.
+
+The Commissions tab lets finance staff set the commission rate, daily payment
+deadline, and time zone, then record and approve external company payments.
+Companies can see their balance in the Business screen. Their account cannot
+accept new bookings or add services while a commission balance remains due;
+accepted bookings can still be completed.
 
 ### Configure the backend
 
@@ -140,7 +149,7 @@ local development. For custom settings, copy `.env.example` to `.env` in
 | `docs/` | API, setup, deployment, and project documentation |
 | `dist/` | Built Android APKs |
 
-The current Android release is `dist/SkillConnect-v2.1.6-production.apk`. It
+The current Android release is `dist/SkillConnect-v2.1.7-production.apk`. It
 connects automatically to the team's Railway API. See the
 [Android installation guide](docs/ANDROID_SHARING.md).
 

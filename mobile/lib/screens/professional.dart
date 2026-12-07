@@ -14,9 +14,14 @@ class BusinessScreen extends StatelessWidget {
   const BusinessScreen({super.key, required this.api});
   @override
   Widget build(BuildContext context) => LoadView<List<dynamic>>(
-    load: () => Future.wait([api.get('profile/'), api.get('analytics/')]),
+    load: () => Future.wait([
+      api.get('profile/'),
+      api.get('analytics/'),
+      api.get('commission/'),
+    ]),
     builder: (data, reload) {
       final p = data[0] as Json;
+      final commission = data[2] as Json;
       return PageBody(
         width: 800,
         children: [
@@ -66,19 +71,45 @@ class BusinessScreen extends StatelessWidget {
             ),
           ),
           const Gap(20),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SectionTitle('Commission settlement'),
+                  const Gap(8),
+                  Text('Outstanding balance: BDT ${commission['balance']}'),
+                  Text('Commission rate: ${commission['rate_percent']}%'),
+                  Text(
+                    'Daily payment deadline: ${commission['daily_deadline']} (${commission['timezone']})',
+                  ),
+                  if (commission['due_at'] != null)
+                    Text('Next payment deadline: ${commission['due_at']}'),
+                  const Gap(8),
+                  const Text(
+                    'Pay SkillConnect outside the app, then contact the administrator to record and approve the payment. New requests and services unlock after the balance is settled.',
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const Gap(),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Available for new requests'),
             subtitle: const Text('Pause requests when your schedule is full.'),
             value: p['available'] == true,
-            onChanged: (value) async {
-              try {
-                await api.patch('profile/', {'available': value});
-                reload();
-              } catch (e) {
-                if (context.mounted) showMessage(context, '$e');
-              }
-            },
+            onChanged: commission['locked'] == true
+                ? null
+                : (value) async {
+                    try {
+                      await api.patch('profile/', {'available': value});
+                      reload();
+                    } catch (e) {
+                      if (context.mounted) showMessage(context, '$e');
+                    }
+                  },
           ),
           OutlinedButton.icon(
             icon: const Icon(Icons.calendar_month_outlined),
