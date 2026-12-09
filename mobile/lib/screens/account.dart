@@ -20,11 +20,13 @@ class AuthScreen extends StatefulWidget {
   final Api api;
   final String initialRole;
   final bool roleLocked;
+  final bool adminLogin;
   const AuthScreen({
     super.key,
     required this.api,
     this.initialRole = 'customer',
     this.roleLocked = false,
+    this.adminLogin = false,
   });
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -100,6 +102,8 @@ class _AuthScreenState extends State<AuthScreen> {
       title: Text(
         register
             ? 'Create ${role == 'professional' ? 'professional' : 'customer'} account'
+            : widget.adminLogin
+            ? 'Administrator sign in'
             : '${role == 'professional' ? 'Professional' : 'Customer'} sign in',
       ),
     ),
@@ -108,7 +112,9 @@ class _AuthScreenState extends State<AuthScreen> {
       children: [
         const Gap(20),
         Text(
-          register
+          widget.adminLogin
+              ? 'Sign in with your SkillConnect staff account to manage the marketplace.'
+              : register
               ? role == 'professional'
                     ? 'Put your skills\nto work.'
                     : 'Your next connection\nstarts here.'
@@ -379,17 +385,18 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                     child: const Text('Forgot password?'),
                   ),
-                TextButton(
-                  onPressed: () {
-                    TextInput.finishAutofillContext(shouldSave: false);
-                    setState(() => register = !register);
-                  },
-                  child: Text(
-                    register
-                        ? 'Already have an account? Sign in'
-                        : 'New here? Create an account',
+                if (!widget.adminLogin)
+                  TextButton(
+                    onPressed: () {
+                      TextInput.finishAutofillContext(shouldSave: false);
+                      setState(() => register = !register);
+                    },
+                    child: Text(
+                      register
+                          ? 'Already have an account? Sign in'
+                          : 'New here? Create an account',
+                    ),
                   ),
-                ),
               ],
             ),
           ),

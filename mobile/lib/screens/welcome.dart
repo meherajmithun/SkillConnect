@@ -74,6 +74,18 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     key: const ValueKey('cover'),
                     api: widget.api,
                     onContinue: showRoles,
+                    onAdminSignIn: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              AuthScreen(api: widget.api, adminLogin: true),
+                        ),
+                      );
+                      if (mounted && widget.api.signedIn) {
+                        widget.onEnterApp();
+                      }
+                    },
                     onSignIn: () async {
                       await Navigator.push(
                         context,
@@ -116,11 +128,13 @@ class _Cover extends StatelessWidget {
   final Api api;
   final VoidCallback onContinue;
   final VoidCallback onSignIn;
+  final VoidCallback onAdminSignIn;
   const _Cover({
     super.key,
     required this.api,
     required this.onContinue,
     required this.onSignIn,
+    required this.onAdminSignIn,
   });
 
   @override
@@ -194,6 +208,13 @@ class _Cover extends StatelessWidget {
                   onPressed: onSignIn,
                   style: TextButton.styleFrom(foregroundColor: _ice),
                   child: const Text('Already have an account? Sign in'),
+                ),
+                TextButton(
+                  onPressed: onAdminSignIn,
+                  style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFF8FE5DD),
+                  ),
+                  child: const Text('Staff sign in'),
                 ),
                 const SizedBox(height: 16),
                 const Text(
