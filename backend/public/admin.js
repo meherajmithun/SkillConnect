@@ -20,8 +20,58 @@ function hasRole(...roles) {
   const role = currentUser?.admin_role || "super_admin";
   return role === "super_admin" || roles.includes(role);
 }
-function feedback(error) {
-  $("feedback").textContent = error?.message || "";
+function feedback(error, kind = "error") {
+  const element = $("feedback");
+  element.textContent = error?.message || error || "";
+  element.dataset.kind = element.textContent ? kind : "";
+}
+function displayDate(value, dateOnly = false) {
+  if (!value) return "—";
+  const date = dateOnly ? new Date(`${value}T00:00:00`) : new Date(value);
+  if (!Number.isFinite(date.getTime())) return String(value);
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    ...(dateOnly ? {} : { timeStyle: "short" }),
+  }).format(date);
+}
+function localDateValue(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+function matchesFilter(row, filter) {
+  if (!filter) return true;
+  const [field, expected] = filter.split(":", 2);
+  if (field === "balance")
+    return expected === "outstanding"
+      ? Number(row.balance) > 0
+      : Number(row.balance) <= 0;
+  if (field === "due_date")
+    return expected === "custom"
+      ? Boolean(row.commission_due_date)
+      : !row.commission_due_date;
+  return String(row[field]) === expected;
+}
+function applyFilters() {
+  const query = $("search").value.trim().toLowerCase();
+  const filter = $("filter").value;
+  let visible = 0;
+  for (const row of document.querySelectorAll(".record-row")) {
+    const show =
+      (!query || row.dataset.search.includes(query)) &&
+      matchesFilter(
+        row.dataset.record ? JSON.parse(row.dataset.record) : {},
+        filter,
+      );
+    row.hidden = !show;
+    const details = row.nextElementSibling;
+    if (details?.classList.contains("commission-details-row") && !show)
+      details.hidden = true;
+    if (show) visible++;
+  }
+  const hasRecords = document.querySelectorAll(".record-row").length > 0;
+  const empty = $("empty-state");
+  empty.hidden = visible > 0;
+  if (hasRecords && visible === 0)
+    empty.textContent = "No records match your search or selected filter.";
 }
 async function api(path, method = "GET", body, retry = true) {
   const token = sessionStorage.getItem("access");
@@ -89,6 +139,46 @@ async function load() {
   note.hidden = resource !== "commissions";
   note.textContent =
     "Set a due date for an individual business. Unset dates use the standard daily deadline.";
+  const tools = $("resource-tools");
+  tools.hidden = data.results.length === 0;
+  $("search").value = "";
+  const filter = $("filter");
+  filter.replaceChildren(new Option("All records", ""));
+  if (resource === "commissions") {
+    for (const [label, value] of [
+      ["Outstanding balance", "balance:outstanding"],
+      ["Balance settled", "balance:settled"],
+      ["Custom due date", "due_date:custom"],
+      ["Standard deadline", "due_date:standard"],
+    ])
+      filter.add(new Option(label, value));
+  } else {
+    const filterField = [
+      "status",
+      "resolved",
+      "visible",
+      "is_active",
+      "verified",
+    ].find((field) => data.results.some((row) => field in row));
+    if (filterField) {
+      const distinct = [
+        ...new Set(data.results.map((row) => row[filterField])),
+      ];
+      for (const value of distinct) {
+        const label =
+          typeof value === "boolean" || filterField !== "status"
+            ? `${filterField.replaceAll("_", " ")}: ${value ? "yes" : "no"}`
+            : value[0].toUpperCase() + value.slice(1);
+        filter.add(new Option(label, `${filterField}:${value}`));
+      }
+    }
+  }
+  $("empty-state").hidden = data.results.length > 0;
+  $("empty-state").textContent =
+    resource === "reports"
+      ? "No reports have been submitted yet. Reports from customers will appear here."
+      : `No ${resource} records are available yet.`;
+  $("records").closest(".table-wrap").hidden = data.results.length === 0;
   document
     .querySelectorAll("#tabs button")
     .forEach((b) =>
@@ -145,13 +235,19 @@ async function load() {
   const heading = document.createElement("tr");
   for (const key of [...keys, "Actions"]) {
     const th = document.createElement("th");
-    th.textContent = key.replaceAll("_", " ");
+    th.textContent =
+      key === "commission_due_date"
+        ? "Commission due date"
+        : key.replaceAll("_", " ");
     heading.append(th);
   }
   $("columns").append(heading);
   $("records").replaceChildren();
   for (const row of data.results) {
     const tr = document.createElement("tr");
+    tr.className = "record-row";
+    tr.dataset.search = JSON.stringify(row).toLowerCase();
+    tr.dataset.record = JSON.stringify(row);
     for (const key of keys) {
       const td = document.createElement("td");
       td.textContent =
@@ -159,7 +255,9 @@ async function load() {
           ? JSON.stringify(row[key])
           : key === "commission_due_date" && !row[key]
             ? "Standard deadline"
-            : String(row[key] ?? "");
+            : key === "commission_due_date"
+              ? displayDate(row[key], true)
+              : String(row[key] ?? "");
       tr.append(td);
     }
     const actions = document.createElement("td");
@@ -249,6 +347,19 @@ async function load() {
       );
       dueDate.className = "due-date-input";
       actions.append(dueDate);
+      const warning = document.createElement("small");
+      warning.className = "date-warning";
+      const updateWarning = () => {
+        const today = localDateValue();
+        warning.textContent =
+          dueDate.value && dueDate.value < today
+            ? "The selected due date has passed."
+            : "";
+        warning.hidden = !warning.textContent;
+      };
+      dueDate.addEventListener("input", updateWarning);
+      updateWarning();
+      actions.append(warning);
       actions.append(
         button("Save due date", async () => {
           if (!dueDate.value) {
@@ -261,6 +372,7 @@ async function load() {
             { due_date: dueDate.value },
           );
           await refresh();
+          feedback(`Due date saved for ${row.business_name}.`, "success");
         }),
       );
       if (row.commission_due_date)
@@ -272,8 +384,66 @@ async function load() {
               { due_date: null },
             );
             await refresh();
+            feedback(
+              `Standard deadline restored for ${row.business_name}.`,
+              "success",
+            );
           }),
         );
+    }
+    let detailsRow = null;
+    if (resource === "commissions") {
+      const historyButton = button("View history", async () => {
+        detailsRow.hidden = !detailsRow.hidden;
+        historyButton.textContent = detailsRow.hidden
+          ? "View history"
+          : "Hide history";
+      });
+      actions.append(historyButton);
+      detailsRow = document.createElement("tr");
+      detailsRow.className = "commission-details-row";
+      detailsRow.hidden = true;
+      const detailsCell = document.createElement("td");
+      detailsCell.colSpan = keys.length + 1;
+      const groups = document.createElement("div");
+      groups.className = "history-groups";
+      const appendGroup = (title, records, describe, emptyText) => {
+        const group = document.createElement("section");
+        group.className = "history-group";
+        const heading = document.createElement("h3");
+        heading.textContent = title;
+        group.append(heading);
+        if (!records.length) {
+          const empty = document.createElement("p");
+          empty.textContent = emptyText;
+          group.append(empty);
+        } else {
+          const list = document.createElement("ul");
+          for (const record of records) {
+            const item = document.createElement("li");
+            item.textContent = describe(record);
+            list.append(item);
+          }
+          group.append(list);
+        }
+        groups.append(group);
+      };
+      appendGroup(
+        "Commission entries",
+        row.entries || [],
+        (entry) =>
+          `Booking #${entry.booking_id} · BDT ${entry.commission_amount} · Due ${displayDate(entry.due_at)}`,
+        "No commission entries recorded.",
+      );
+      appendGroup(
+        "Payments recorded",
+        row.payments || [],
+        (payment) =>
+          `BDT ${payment.amount} · ${payment.reference} · Approved ${displayDate(payment.approved_at)}`,
+        "No payments recorded.",
+      );
+      detailsCell.append(groups);
+      detailsRow.append(detailsCell);
     }
     if (["categories", "areas", "packages"].includes(resource) && canSuper)
       actions.append(
@@ -301,7 +471,9 @@ async function load() {
       );
     tr.append(actions);
     $("records").append(tr);
+    if (detailsRow) $("records").append(detailsRow);
   }
+  applyFilters();
 }
 async function refresh() {
   await metrics();
@@ -353,6 +525,13 @@ for (const name of resources)
       await load();
     }),
   );
+$("search").addEventListener("input", applyFilters);
+$("filter").addEventListener("change", applyFilters);
+$("clear-filters").addEventListener("click", () => {
+  $("search").value = "";
+  $("filter").value = "";
+  applyFilters();
+});
 $("add").addEventListener("click", async () => {
   const fields =
     resource === "categories"

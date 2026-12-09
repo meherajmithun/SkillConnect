@@ -36,6 +36,26 @@
         <h2 id="heading"></h2>
         <p id="resource-note" class="resource-note" hidden></p>
         <button id="add" hidden>Add item</button>
+        <div id="resource-tools" class="resource-tools" hidden>
+          <label class="search-field">
+            <span>Search this list</span>
+            <input
+              id="search"
+              type="search"
+              placeholder="Search by name, email, or ID"
+            />
+          </label>
+          <label class="filter-field">
+            <span>Show</span>
+            <select id="filter">
+              <option value="">All records</option>
+            </select>
+          </label>
+          <button id="clear-filters" class="secondary-button" type="button">
+            Clear
+          </button>
+        </div>
+        <div id="empty-state" class="empty-state" hidden></div>
         <div class="table-wrap">
           <table>
             <thead id="columns"></thead>
