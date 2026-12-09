@@ -21,7 +21,7 @@ export function schema(postgres) {
       id ${id}, user_id INTEGER NOT NULL UNIQUE REFERENCES users(id), business_name TEXT NOT NULL,
       bio TEXT NOT NULL DEFAULT '', skills TEXT NOT NULL DEFAULT '', experience_years INTEGER NOT NULL DEFAULT 0,
       available INTEGER NOT NULL DEFAULT 1, schedule_enabled INTEGER NOT NULL DEFAULT 0,
-      verified INTEGER NOT NULL DEFAULT 0, starting_price TEXT NOT NULL DEFAULT '0.00',
+      verified INTEGER NOT NULL DEFAULT 0, starting_price TEXT NOT NULL DEFAULT '0.00', commission_due_date TEXT,
       latitude REAL, longitude REAL, created_at TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS professional_categories (

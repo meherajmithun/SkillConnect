@@ -44,7 +44,8 @@ export function configuration(env = process.env) {
     mediaBaseUrl: env.MEDIA_BASE_URL || "",
     hosts,
     corsOrigins: list(
-      env.CORS_ALLOWED_ORIGINS || "http://localhost:8080,http://localhost:3000",
+      env.CORS_ALLOWED_ORIGINS ||
+        "http://localhost:8080,http://localhost:8084,http://localhost:3000",
     ),
     trustProxy: env.TRUST_PROXY ? Number(env.TRUST_PROXY) : false,
     publicOrigin: env.PUBLIC_ORIGIN || "",

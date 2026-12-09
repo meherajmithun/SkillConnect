@@ -74,6 +74,17 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     key: const ValueKey('cover'),
                     api: widget.api,
                     onContinue: showRoles,
+                    onSignIn: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => AuthScreen(api: widget.api),
+                        ),
+                      );
+                      if (mounted && widget.api.signedIn) {
+                        widget.onEnterApp();
+                      }
+                    },
                   ),
           ),
         ),
@@ -104,7 +115,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 class _Cover extends StatelessWidget {
   final Api api;
   final VoidCallback onContinue;
-  const _Cover({super.key, required this.api, required this.onContinue});
+  final VoidCallback onSignIn;
+  const _Cover({
+    super.key,
+    required this.api,
+    required this.onContinue,
+    required this.onSignIn,
+  });
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -171,6 +188,12 @@ class _Cover extends StatelessWidget {
                     'Get started',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                   ),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: onSignIn,
+                  style: TextButton.styleFrom(foregroundColor: _ice),
+                  child: const Text('Already have an account? Sign in'),
                 ),
                 const SizedBox(height: 16),
                 const Text(

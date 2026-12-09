@@ -6,6 +6,7 @@ import {
   amount,
   find,
   publicUser,
+  timestamp,
 } from "./validation.js";
 import {
   activatePromotion,
@@ -158,7 +159,7 @@ export function adminRoutes(app, db, config, auth) {
         "SELECT daily_deadline,timezone FROM commission_settings WHERE id=1",
       );
       const professionals = await tx.all(
-        "SELECT p.id,p.business_name,p.user_id,u.username,u.email FROM professionals p JOIN users u ON u.id=p.user_id ORDER BY p.id DESC",
+        "SELECT p.id,p.business_name,p.user_id,p.commission_due_date,u.username,u.email FROM professionals p JOIN users u ON u.id=p.user_id ORDER BY p.id DESC",
       );
       return Promise.all(
         professionals.map(async (p) => {
@@ -169,12 +170,14 @@ export function adminRoutes(app, db, config, auth) {
             username: p.username,
             email: p.email,
             balance: balance.toFixed(2),
+            commission_due_date: p.commission_due_date ?? "",
             due_at:
               balance > 0.009
                 ? localDeadline(
                     new Date(),
                     settings.daily_deadline,
                     settings.timezone,
+                    p.commission_due_date,
                   )
                 : null,
             entries: await tx.all(
@@ -191,6 +194,48 @@ export function adminRoutes(app, db, config, auth) {
     });
     res.json({ results });
   });
+  app.patch(
+    "/api/admin/commissions/:professionalId/due-date/",
+    authenticate,
+    financeOrAbove,
+    async (req, res) => {
+      const dueDate = req.body.due_date;
+      if (dueDate !== null && dueDate !== "") {
+        const parsedDate =
+          typeof dueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dueDate)
+            ? Date.parse(`${dueDate}T00:00:00.000Z`)
+            : NaN;
+        if (
+          !Number.isFinite(parsedDate) ||
+          new Date(parsedDate).toISOString().slice(0, 10) !== dueDate
+        )
+          reject("Choose a valid due date.");
+      }
+      const result = await db.transaction(async (tx) => {
+        const professional = await find(
+          tx,
+          "professionals",
+          req.params.professionalId,
+        );
+        await tx.update("professionals", professional.id, {
+          commission_due_date: dueDate || null,
+        });
+        const user = await find(tx, "users", professional.user_id);
+        await notification(
+          tx,
+          user.id,
+          dueDate
+            ? `Your SkillConnect commission due date was set to ${dueDate}.`
+            : "Your SkillConnect commission due date is back to the standard daily deadline.",
+        );
+        return {
+          professional_id: professional.id,
+          commission_due_date: dueDate || null,
+        };
+      });
+      res.json(result);
+    },
+  );
   app.post(
     "/api/admin/commissions/:professionalId/payments/",
     authenticate,

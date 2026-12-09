@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Gmail - Discover the Latest Apple Products</title>
+<style>
+  body {
+    background-color: #f6f8fc;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    margin: 0;
+    padding: 30px 15px;
+    color: #1d1d1f;
+  }
+  .gmail-window {
+    max-width: 680px;
+    margin: 0 auto;
+    background: #ffffff;
+    border-radius: 16px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+    overflow: hidden;
+    border: 1px solid #e0e0e0;
+  }
+  .gmail-header {
+    padding: 20px 28px 14px 28px;
+    border-bottom: 1px solid #f1f3f4;
+  }
+  .subject-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .subject-title {
+    font-size: 21px;
+    font-weight: 400;
+    color: #1f1f1f;
+    margin: 0;
+  }
+  .inbox-badge {
+    background: #e8eaed;
+    color: #444746;
+    font-size: 11px;
+    padding: 3px 7px;
+    border-radius: 4px;
+    margin-left: 8px;
+    font-weight: 500;
+  }
+  .sender-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .sender-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .avatar {
+    width: 40px;
+    height: 40px;
+    background: #000000;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+  }
+  .sender-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #1f1f1f;
+  }
+  .sender-email {
+    font-size: 12px;
+    color: #5e5e5e;
+    font-weight: 400;
+  }
+  .to-me {
+    font-size: 12px;
+    color: #5e5e5e;
+    margin-top: 2px;
+  }
+  .email-date {
+    font-size: 12px;
+    color: #5e5e5e;
+  }
+  /* Apple Email Body */
+  .apple-body {
+    padding: 36px 40px;
+    text-align: center;
+    background-color: #ffffff;
+  }
+  .apple-logo-top {
+    margin-bottom: 24px;
+  }
+  .hero-title {
+    font-size: 34px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin: 0 0 12px 0;
+    color: #1d1d1f;
+  }
+  .hero-subtitle {
+    font-size: 16px;
+    line-height: 1.5;
+    color: #6e6e73;
+    max-width: 480px;
+    margin: 0 auto 24px auto;
+  }
+  .cta-link {
+    display: inline-block;
+    color: #0066cc;
+    text-decoration: none;
+    font-size: 16px;
+    font-weight: 500;
+    margin-bottom: 32px;
+  }
+  .product-card {
+    background-color: #f5f5f7;
+    border-radius: 18px;
+    padding: 30px 24px;
+    margin-bottom: 20px;
+  }
+  .product-tag {
+    font-size: 12px;
+    font-weight: 600;
+    color: #bf4800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 6px;
+  }
+  .product-name {
+    font-size: 26px;
+    font-weight: 700;
+    margin: 0 0 8px 0;
+    color: #1d1d1f;
+  }
+  .product-desc {
+    font-size: 15px;
+    color: #424245;
+    max-width: 440px;
+    margin: 0 auto 14px auto;
+    line-height: 1.45;
+  }
+  .visual-mockup {
+    margin: 18px auto 6px auto;
+    width: 180px;
+    height: 110px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #2c2c2e 0%, #1c1c1e 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    font-size: 13px;
+    letter-spacing: 0.5px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+  }
+  .visual-mockup.silver {
+    background: linear-gradient(135deg, #e5e5ea 0%, #c7c7cc 100%);
+    color: #1d1d1f;
+  }
+  .visual-mockup.watch {
+    width: 110px;
+    height: 120px;
+    border-radius: 26px;
+    background: linear-gradient(135deg, #1d1d1f 0%, #3a3a3c 100%);
+  }
+  .grid-two {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .grid-card {
+    flex: 1;
+    background-color: #f5f5f7;
+    border-radius: 18px;
+    padding: 24px 18px;
+  }
+  .footer {
+    background-color: #f5f5f7;
+    padding: 24px 36px;
+    text-align: center;
+    font-size: 11px;
+    color: #86868b;
+    line-height: 1.6;
+    border-top: 1px solid #e5e5ea;
+  }
+  .footer a {
+    color: #515154;
+    text-decoration: underline;
+    margin: 0 6px;
+  }
+</style>
+</head>
+<body>
+
+<div class="gmail-window">
+  <!-- Gmail App Top Header -->
+  <div class="gmail-header">
+    <div class="subject-row">
+      <div>
+        <span class="subject-title">Discover the Latest Apple Products</span>
+        <span class="inbox-badge">Inbox</span>
+      </div>
+      <span style="color:#5e5e5e; font-size:18px;">☆</span>
+    </div>
+
+    <div class="sender-row">
+      <div class="sender-left">
+        <div class="avatar">
+          <svg width="20" height="24" viewBox="0 0 170 170" fill="white">
+            <path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.13-1.9-14.34-6.08-3.69-3.03-7.61-7.82-11.77-14.37-5.06-7.85-9.23-16.92-12.5-27.21-3.27-10.29-4.91-20.14-4.91-29.55 0-11.43 2.86-20.93 8.58-28.5 5.72-7.57 12.88-11.51 21.48-11.82 4.69 0 9.93 1.38 15.72 4.13 5.79 2.75 9.52 4.17 11.19 4.27 1.34 0 5.47-1.64 12.39-4.91 6.92-3.27 12.77-4.68 17.56-4.24 13.41 1.08 23.49 6.36 30.24 15.84-12.01 7.28-17.91 17.44-17.69 30.48.22 10.17 4.02 18.63 11.4 25.38 4.91 4.55 10.67 7.45 17.28 8.71-1.39 4.31-2.96 8.48-4.72 12.5zM119.22 31.91c0 8.01-2.93 15.49-8.79 22.43-7.07 8.27-15.61 13.04-24.88 12.29-.12-.97-.19-2.01-.19-3.12 0-7.69 3.35-15.92 9.31-22.66 2.98-3.42 6.77-6.26 11.37-8.52 4.59-2.25 8.95-3.49 13.07-3.71.07 1.13.11 2.23.11 3.29z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="sender-name">Apple <span class="sender-email">&lt;no-reply@email.apple.com&gt;</span></div>
+          <div class="to-me">to me ▾</div>
+        </div>
+      </div>
+      <div class="email-date">10:15 AM</div>
+    </div>
+  </div>
+
+  <!-- Apple Promotional Content -->
+  <div class="apple-body">
+    <div class="apple-logo-top">
+      <svg width="28" height="34" viewBox="0 0 170 170" fill="#1d1d1f">
+        <path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.13-1.9-14.34-6.08-3.69-3.03-7.61-7.82-11.77-14.37-5.06-7.85-9.23-16.92-12.5-27.21-3.27-10.29-4.91-20.14-4.91-29.55 0-11.43 2.86-20.93 8.58-28.5 5.72-7.57 12.88-11.51 21.48-11.82 4.69 0 9.93 1.38 15.72 4.13 5.79 2.75 9.52 4.17 11.19 4.27 1.34 0 5.47-1.64 12.39-4.91 6.92-3.27 12.77-4.68 17.56-4.24 13.41 1.08 23.49 6.36 30.24 15.84-12.01 7.28-17.91 17.44-17.69 30.48.22 10.17 4.02 18.63 11.4 25.38 4.91 4.55 10.67 7.45 17.28 8.71-1.39 4.31-2.96 8.48-4.72 12.5zM119.22 31.91c0 8.01-2.93 15.49-8.79 22.43-7.07 8.27-15.61 13.04-24.88 12.29-.12-.97-.19-2.01-.19-3.12 0-7.69 3.35-15.92 9.31-22.66 2.98-3.42 6.77-6.26 11.37-8.52 4.59-2.25 8.95-3.49 13.07-3.71.07 1.13.11 2.23.11 3.29z"/>
+      </svg>
+    </div>
+
+    <h1 class="hero-title">Innovation, designed for you.</h1>
+    <p class="hero-subtitle">Discover the latest lineup of Apple products engineered for performance, creativity, and everyday life.</p>
+    <a href="https://www.apple.com" class="cta-link">Explore the collection &rsaquo;</a>
+
+    <!-- Featured iPhone Card -->
+    <div class="product-card">
+      <div class="product-tag">New</div>
+      <h2 class="product-name">iPhone</h2>
+      <p class="product-desc">Titanium design. Groundbreaking Pro camera system and next-generation performance.</p>
+      <a href="https://www.apple.com" class="cta-link" style="margin-bottom: 10px; font-size: 14px;">Learn more &rsaquo;</a>
+      <div class="visual-mockup">iPhone Pro</div>
+    </div>
+
+    <!-- Two Column MacBook & Apple Watch -->
+    <div class="grid-two">
+      <div class="grid-card">
+        <h3 class="product-name" style="font-size: 20px;">MacBook</h3>
+        <p class="product-desc" style="font-size: 13px;">Supercharged for work and creativity with all-day battery life.</p>
+        <a href="https://www.apple.com" class="cta-link" style="margin-bottom: 10px; font-size: 13px;">Learn more &rsaquo;</a>
+        <div class="visual-mockup silver" style="width: 150px; height: 90px;">MacBook</div>
+      </div>
+
+      <div class="grid-card">
+        <h3 class="product-name" style="font-size: 20px;">Apple Watch</h3>
+        <p class="product-desc" style="font-size: 13px;">Advanced health sensors and fitness tracking right on your wrist.</p>
+        <a href="https://www.apple.com" class="cta-link" style="margin-bottom: 10px; font-size: 13px;">Learn more &rsaquo;</a>
+        <div class="visual-mockup watch" style="width: 85px; height: 90px;">Watch</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Apple Legal Footer -->
+  <div class="footer">
+    <div>Shop online at <a href="https://www.apple.com">apple.com</a> or visit an Apple Store near you.</div>
+    <div style="margin-top: 8px;">Copyright &copy; 2026 Apple Inc. One Apple Park Way, Cupertino, CA 95014. All rights reserved.</div>
+    <div style="margin-top: 6px;">
+      <a href="https://www.apple.com/privacy/">Privacy Policy</a> |
+      <a href="https://www.apple.com/">Terms of Use</a> |
+      <a href="#">Unsubscribe</a>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

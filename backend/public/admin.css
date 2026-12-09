@@ -81,6 +81,11 @@ nav button[aria-current="true"] {
   background: #2358d5;
   color: white;
 }
+.resource-note {
+  margin: -8px 0 18px;
+  color: #52677f;
+  font-size: 14px;
+}
 .table-wrap {
   overflow: auto;
   margin: 16px 0;
@@ -106,6 +111,12 @@ th {
 td button {
   margin: 0 6px 6px 0;
   font-size: 12px;
+}
+.due-date-input {
+  width: 160px;
+  margin: 0 0 8px;
+  padding: 8px;
+  font-size: 13px;
 }
 #feedback {
   color: #9b3434;

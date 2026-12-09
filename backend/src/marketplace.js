@@ -37,16 +37,23 @@ export async function assertCommissionClear(db, professionalId) {
       403,
     );
 }
-export function localDeadline(now, deadline, timezone) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(now);
-  const values = Object.fromEntries(
-    parts.map((part) => [part.type, part.value]),
-  );
+export function localDeadline(now, deadline, timezone, requestedDate = null) {
+  const values = requestedDate
+    ? Object.fromEntries(
+        requestedDate
+          .split("-")
+          .map((value, index) => [["year", "month", "day"][index], value]),
+      )
+    : Object.fromEntries(
+        new Intl.DateTimeFormat("en-CA", {
+          timeZone: timezone,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        })
+          .formatToParts(now)
+          .map((part) => [part.type, part.value]),
+      );
   const [hour, minute] = deadline.split(":").map(Number);
   let target = `${values.year}-${values.month}-${values.day}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00`;
   const localParts = (date) =>
@@ -77,7 +84,7 @@ export function localDeadline(now, deadline, timezone) {
     return new Date(guess);
   };
   let result = toUtc(target);
-  if (result <= now) {
+  if (!requestedDate && result <= now) {
     const next = new Date(
       Date.parse(`${values.year}-${values.month}-${values.day}T12:00:00Z`) +
         86400000,
@@ -128,19 +135,20 @@ export async function deliverCommissionReminders(db) {
   return db.transaction(async (tx) => {
     const now = new Date(),
       settings = await tx.one("SELECT * FROM commission_settings WHERE id=1");
-    const deadline = localDeadline(
-      now,
-      settings.daily_deadline,
-      settings.timezone,
-    );
-    const remindAt = Date.parse(deadline) - 60 * 60 * 1000;
-    if (Math.abs(now.getTime() - remindAt) > 75_000) return 0;
     const pros = await tx.all(
-      "SELECT id,user_id FROM professionals ORDER BY id",
+      "SELECT id,user_id,commission_due_date FROM professionals ORDER BY id",
     );
     let count = 0;
     for (const pro of pros) {
       if ((await commissionBalance(tx, pro.id)) <= 0.009) continue;
+      const deadline = localDeadline(
+        now,
+        settings.daily_deadline,
+        settings.timezone,
+        pro.commission_due_date,
+      );
+      const remindAt = Date.parse(deadline) - 60 * 60 * 1000;
+      if (Math.abs(now.getTime() - remindAt) > 75_000) continue;
       if (
         await tx.one(
           "SELECT id FROM commission_reminders WHERE professional_id=? AND deadline_at=?",
@@ -665,6 +673,7 @@ export function marketplaceRoutes(app, db, config, auth) {
                   new Date(),
                   settings.daily_deadline,
                   settings.timezone,
+                  pro.commission_due_date,
                 )
               : null,
           rate_percent: settings.rate_percent,

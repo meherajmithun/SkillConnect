@@ -85,6 +85,10 @@ async function load() {
   feedback();
   const data = await api(`admin/${resource}/`);
   $("heading").textContent = resource[0].toUpperCase() + resource.slice(1);
+  const note = $("resource-note");
+  note.hidden = resource !== "commissions";
+  note.textContent =
+    "Set a due date for an individual business. Unset dates use the standard daily deadline.";
   document
     .querySelectorAll("#tabs button")
     .forEach((b) =>
@@ -133,6 +137,7 @@ async function load() {
             "updated_at",
             "entries",
             "payments",
+            ...(resource === "commissions" ? ["due_at"] : []),
           ].includes(k),
       )
     : ["id"];
@@ -152,7 +157,9 @@ async function load() {
       td.textContent =
         typeof row[key] === "object" && row[key] != null
           ? JSON.stringify(row[key])
-          : String(row[key] ?? "");
+          : key === "commission_due_date" && !row[key]
+            ? "Standard deadline"
+            : String(row[key] ?? "");
       tr.append(td);
     }
     const actions = document.createElement("td");
@@ -231,6 +238,42 @@ async function load() {
           await refresh();
         }),
       );
+    }
+    if (resource === "commissions" && canFinance) {
+      const dueDate = document.createElement("input");
+      dueDate.type = "date";
+      dueDate.value = row.commission_due_date || "";
+      dueDate.setAttribute(
+        "aria-label",
+        `Commission due date for ${row.business_name}`,
+      );
+      dueDate.className = "due-date-input";
+      actions.append(dueDate);
+      actions.append(
+        button("Save due date", async () => {
+          if (!dueDate.value) {
+            feedback(new Error("Choose a due date first."));
+            return;
+          }
+          await api(
+            `admin/commissions/${row.professional_id}/due-date/`,
+            "PATCH",
+            { due_date: dueDate.value },
+          );
+          await refresh();
+        }),
+      );
+      if (row.commission_due_date)
+        actions.append(
+          button("Use standard deadline", async () => {
+            await api(
+              `admin/commissions/${row.professional_id}/due-date/`,
+              "PATCH",
+              { due_date: null },
+            );
+            await refresh();
+          }),
+        );
     }
     if (["categories", "areas", "packages"].includes(resource) && canSuper)
       actions.append(

@@ -134,6 +134,57 @@ export async function openDatabase(config) {
           throw err;
         }
       }
+      // Migration 4: allow staff to set a business-specific commission due date.
+      const migration4 = async (tx) => {
+        const applied = await tx.one(
+          "SELECT version FROM schema_migrations WHERE version=4",
+        );
+        if (applied) return;
+        if (postgres) {
+          await tx.query(
+            "ALTER TABLE professionals ADD COLUMN IF NOT EXISTS commission_due_date TEXT",
+          );
+        } else {
+          try {
+            await tx.query(
+              "ALTER TABLE professionals ADD COLUMN commission_due_date TEXT",
+            );
+          } catch {
+            // Column already exists on a fresh SQLite schema — ignore.
+          }
+        }
+        await tx.query(
+          "INSERT INTO schema_migrations (version, applied_at) VALUES (4, ?) ON CONFLICT(version) DO NOTHING",
+          [new Date().toISOString()],
+        );
+        console.log(
+          "Migration 4 applied: business commission due dates added.",
+        );
+      };
+      if (postgres) {
+        const client = await pool.connect();
+        try {
+          await client.query("BEGIN");
+          await migration4(
+            connection((sql, params) => client.query(sql, params), true),
+          );
+          await client.query("COMMIT");
+        } catch (err) {
+          await client.query("ROLLBACK");
+          throw err;
+        } finally {
+          client.release();
+        }
+      } else {
+        sqlite.exec("BEGIN IMMEDIATE");
+        try {
+          await migration4(base);
+          sqlite.exec("COMMIT");
+        } catch (err) {
+          sqlite.exec("ROLLBACK");
+          throw err;
+        }
+      }
     },
     read: (task) => (postgres ? task(base) : enqueue(() => task(base))),
     transaction: (task) => {
