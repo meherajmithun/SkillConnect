@@ -16,7 +16,8 @@ flutter build apk --release \
   --dart-define=DEMO_MODE=false
 ```
 
-The result is `mobile/build/app/outputs/flutter-apk/app-release.apk`. Install it
+The result is `mobile/build/app/outputs/flutter-apk/app-release.apk`. The current
+build is also saved as `dist/SkillConnect-v2.1.8-production.apk`. Install it
 on the phone. If Android rejects it as an update, the previous APK used a
 different signing key. Sign the new APK with that same key, or uninstall the old
 APK first; uninstalling removes saved settings and locally stored credentials.

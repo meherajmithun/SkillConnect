@@ -22,6 +22,7 @@ class BusinessScreen extends StatelessWidget {
     builder: (data, reload) {
       final p = data[0] as Json;
       final commission = data[2] as Json;
+      final commissionLocked = commission['locked'] == true;
       return PageBody(
         width: 800,
         children: [
@@ -79,16 +80,22 @@ class BusinessScreen extends StatelessWidget {
                 children: [
                   const SectionTitle('Commission settlement'),
                   const Gap(8),
-                  Text('Outstanding balance: BDT ${commission['balance']}'),
+                  Text('Outstanding balance: ${money(commission['balance'])}'),
                   Text('Commission rate: ${commission['rate_percent']}%'),
                   Text(
                     'Daily payment deadline: ${commission['daily_deadline']} (${commission['timezone']})',
                   ),
                   if (commission['due_at'] != null)
-                    Text('Next payment deadline: ${commission['due_at']}'),
+                    Text(
+                      'Next payment deadline: ${dateLabel(commission['due_at'])}',
+                    ),
                   const Gap(8),
-                  const Text(
-                    'Pay SkillConnect outside the app, then contact the administrator to record and approve the payment. New requests and services unlock after the balance is settled.',
+                  Text(
+                    api.demoMode
+                        ? 'This is an offline demonstration. No commission is collected.'
+                        : commissionLocked
+                        ? 'Settle the balance outside the app, then contact an administrator to record the payment. New requests unlock after approval.'
+                        : 'Your balance is clear. Completed bookings may add commission here.',
                   ),
                 ],
               ),

@@ -214,18 +214,29 @@ class PageBody extends StatelessWidget {
   final double width;
   const PageBody({super.key, required this.children, this.width = 1000});
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    padding: const EdgeInsets.all(20),
-    child: Center(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: width),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: children,
+  Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final horizontalPadding = screenWidth < 400
+        ? 16.0
+        : screenWidth < 800
+        ? 20.0
+        : 28.0;
+    return SingleChildScrollView(
+      padding: EdgeInsets.symmetric(
+        horizontal: horizontalPadding,
+        vertical: 20,
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: width),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: children,
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class Gap extends StatelessWidget {

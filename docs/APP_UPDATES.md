@@ -1,12 +1,22 @@
-# App updates · version 2.1.6
+# App updates · version 2.1.8
+
+Version 2.1.8, build 18, adapts the app navigation to screen width: phones use
+the bottom bar and wider screens use a side rail. The welcome layout scales to
+smaller phones. The offline professional dashboard now loads commission
+information and clearly labels demo-only behaviour. The production APK is
+`dist/SkillConnect-v2.1.8-production.apk`.
+
+The browser-based admin console now has a responsive dashboard and labelled
+record cards on narrow screens. Staff can open `/admin/` on the hosted API from
+a phone without installing the APK.
+
+## Earlier app updates
 
 Version 2.1.6, build 16, connects the installed APK directly to the team's
 Railway API. Release builds ignore old saved server URLs and hide server
 settings. Startup checks the API and offers a retry if it is unavailable;
 requests time out with a clear message. The release APK is
 `dist/SkillConnect-v2.1.6-production.apk`.
-
-## Earlier app updates
 
 Version 2.1.4, build 14, uses the supplied glossy handshake and shop artwork
 for the Android, iOS, and web app icons and the in-app brand image. The live

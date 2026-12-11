@@ -50,7 +50,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         const CustomPaint(painter: _ConnectionBackdropPainter()),
         SafeArea(
           child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 420),
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 420),
             switchInCurve: Curves.easeOutCubic,
             switchOutCurve: Curves.easeInCubic,
             transitionBuilder: (child, animation) => FadeTransition(
@@ -136,7 +138,7 @@ class _Cover extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const _BrandHeader(),
-                const SizedBox(height: 64),
+                SizedBox(height: constraints.maxWidth < 400 ? 42 : 64),
                 const _ConnectionMark(),
                 const SizedBox(height: 42),
                 const Text(
@@ -151,12 +153,12 @@ class _Cover extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 14),
-                const Text(
+                Text(
                   'The right help,\nright around you.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 42,
+                    fontSize: constraints.maxWidth < 400 ? 36 : 42,
                     height: 1.04,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -1.8,
@@ -193,7 +195,7 @@ class _Cover extends StatelessWidget {
                 TextButton(
                   onPressed: onSignIn,
                   style: TextButton.styleFrom(foregroundColor: _ice),
-                  child: const Text('Already have an account? Sign in'),
+                  child: const Text('Sign in to your account'),
                 ),
                 const SizedBox(height: 16),
                 const Text(
@@ -270,11 +272,11 @@ class _RoleChoice extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 40),
-                const Text(
+                Text(
                   'Choose your side\nof the connection.',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 38,
+                    fontSize: constraints.maxWidth < 400 ? 32 : 38,
                     height: 1.08,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -1.4,
@@ -342,30 +344,36 @@ class _BrandHeader extends StatelessWidget {
   const _BrandHeader();
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      Container(
-        width: 42,
-        height: 42,
-        padding: const EdgeInsets.all(5),
-        decoration: BoxDecoration(
-          color: _ice,
-          borderRadius: BorderRadius.circular(13),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(
+            color: _ice,
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: const BrandIcon(size: 32),
         ),
-        child: const BrandIcon(size: 32),
-      ),
-      const SizedBox(width: 11),
-      const Text(
-        'SkillConnect',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: 21,
-          fontWeight: FontWeight.w800,
-          letterSpacing: -.7,
+        const SizedBox(width: 11),
+        Flexible(
+          child: Text(
+            'SkillConnect',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: constraints.maxWidth < 320 ? 18 : 21,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -.7,
+            ),
+          ),
         ),
-      ),
-    ],
+      ],
+    ),
   );
 }
 

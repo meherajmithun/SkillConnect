@@ -47,6 +47,10 @@ const customerUser = <String, dynamic>{
 };
 
 Future<void> enterCustomerApp(WidgetTester tester) async {
+  if (find.text('Get started').evaluate().isEmpty) {
+    expect(find.text('Discover'), findsOneWidget);
+    return;
+  }
   await tester.ensureVisible(find.text('Get started'));
   await tester.tap(find.text('Get started'));
   await tester.pumpAndSettle();
@@ -138,7 +142,31 @@ void main() {
     expect(find.text('Find services'), findsNothing);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('A saved customer session still opens on the cover', (
+  testWidgets('Welcome and discovery fit a 320 px phone', (tester) async {
+    tester.view.physicalSize = const Size(320, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final api = testApi()..ready = true;
+    await tester.pumpWidget(SkillConnectApp(api: api));
+    await tester.pumpAndSettle();
+    expect(find.text('Get started'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('Get started'));
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle();
+    expect(find.text('I offer services'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    final signedInApi = testApi()
+      ..ready = true
+      ..user = customerUser;
+    await tester.pumpWidget(SkillConnectApp(api: signedInApi));
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('A saved customer session opens discovery directly', (
     tester,
   ) async {
     final api = testApi()
@@ -146,9 +174,7 @@ void main() {
       ..user = customerUser;
     await tester.pumpWidget(SkillConnectApp(api: api));
     await tester.pumpAndSettle();
-    expect(find.text('Get started'), findsOneWidget);
-    expect(find.text('Discover'), findsNothing);
-    await enterCustomerApp(tester);
+    expect(find.text('Get started'), findsNothing);
     expect(find.text('Discover'), findsOneWidget);
   });
   testWidgets('Customer sign-in from the cover opens discovery', (
@@ -190,6 +216,12 @@ void main() {
       await tester.pumpWidget(SkillConnectApp(api: api));
       await tester.pumpAndSettle();
       await enterCustomerApp(tester);
+      if (width >= 800) {
+        expect(find.byType(NavigationRail), findsOneWidget);
+        expect(find.byType(NavigationBar), findsNothing);
+      } else {
+        expect(find.byType(NavigationBar), findsOneWidget);
+      }
       expect(find.text('SkillConnect'), findsOneWidget);
       expect(find.text('A little help.\nRight around here.'), findsOneWidget);
       await tester.scrollUntilVisible(

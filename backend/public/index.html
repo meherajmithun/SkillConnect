@@ -9,15 +9,19 @@
   </head>
   <body>
     <header>
-      <strong>SkillConnect</strong><span>Administration</span>
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">SC</span>
+        <div><strong>SkillConnect</strong><span>Administration</span></div>
+      </div>
       <span id="user-badge" hidden></span>
       <button id="logout" hidden>Sign out</button>
     </header>
     <main>
       <p id="feedback" role="status"></p>
       <form id="login">
+        <span class="eyebrow">Staff workspace</span>
         <h1>Administrator sign in</h1>
-        <p>Sign in with your SkillConnect staff account.</p>
+        <p>Use your staff account to manage the SkillConnect marketplace.</p>
         <label
           >Username<input name="username" required autocomplete="username"
         /></label>
@@ -27,16 +31,32 @@
             type="password"
             required
             autocomplete="current-password" /></label
-        ><button>Sign in</button>
+        ><button class="login-submit">Sign in</button>
       </form>
       <section id="dashboard" hidden>
-        <h1>Marketplace administration</h1>
+        <div class="dashboard-intro">
+          <div>
+            <span class="eyebrow">Marketplace workspace</span>
+            <h1>Administration</h1>
+            <p>
+              Review activity and manage the people and services behind
+              SkillConnect.
+            </p>
+          </div>
+        </div>
         <div id="metrics"></div>
         <nav id="tabs" aria-label="Resources"></nav>
-        <h2 id="heading"></h2>
+        <div class="resource-heading">
+          <div>
+            <h2 id="heading"></h2>
+            <p id="resource-summary"></p>
+          </div>
+          <div class="resource-actions">
+            <button id="add" hidden>Add item</button>
+            <button id="create-staff" hidden>Create staff account</button>
+          </div>
+        </div>
         <p id="resource-note" class="resource-note" hidden></p>
-        <button id="add" hidden>Add item</button>
-        <button id="create-staff" hidden>Create staff account</button>
         <div id="resource-tools" class="resource-tools" hidden>
           <label class="search-field">
             <span>Search this list</span>
@@ -57,7 +77,12 @@
           </button>
         </div>
         <div id="empty-state" class="empty-state" hidden></div>
-        <div class="table-wrap">
+        <div
+          class="table-wrap"
+          role="region"
+          aria-label="Resource records"
+          tabindex="0"
+        >
           <table>
             <thead id="columns"></thead>
             <tbody id="records"></tbody>

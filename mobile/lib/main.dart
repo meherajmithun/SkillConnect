@@ -151,6 +151,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final api = widget.api;
+    final wideLayout = MediaQuery.sizeOf(context).width >= 800;
     if (api.push.pendingOpen && api.signedIn) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (ModalRoute.of(context)?.isCurrent == true) openNotifications();
@@ -233,12 +234,38 @@ class _HomeShellState extends State<HomeShell> {
           const SizedBox(width: 12),
         ],
       ),
-      body: pages[selected],
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: selected,
-        destinations: destinations,
-        onDestinationSelected: (i) => setState(() => selected = i),
-      ),
+      body: wideLayout
+          ? Row(
+              children: [
+                NavigationRail(
+                  selectedIndex: selected,
+                  labelType: NavigationRailLabelType.all,
+                  backgroundColor: Theme.of(context).colorScheme.surface,
+                  destinations: [
+                    for (final destination in destinations)
+                      NavigationRailDestination(
+                        icon: destination.icon,
+                        selectedIcon: destination.selectedIcon,
+                        label: Text(destination.label),
+                      ),
+                  ],
+                  onDestinationSelected: (i) => setState(() => selected = i),
+                ),
+                VerticalDivider(
+                  width: 1,
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
+                Expanded(child: pages[selected]),
+              ],
+            )
+          : pages[selected],
+      bottomNavigationBar: wideLayout
+          ? null
+          : NavigationBar(
+              selectedIndex: selected,
+              destinations: destinations,
+              onDestinationSelected: (i) => setState(() => selected = i),
+            ),
     );
   }
 }

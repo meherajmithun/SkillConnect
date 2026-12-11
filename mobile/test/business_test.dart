@@ -17,7 +17,7 @@ void main() {
   testWidgets(
     'new providers start in My business and see the setup action at phone width',
     (tester) async {
-      tester.view.physicalSize = const Size(360, 1000);
+      tester.view.physicalSize = const Size(320, 1000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -38,12 +38,6 @@ void main() {
             ..ready = true
             ..user = {'id': 2, 'role': 'professional'};
       await tester.pumpWidget(SkillConnectApp(api: api));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Get started'));
-      await tester.tap(find.text('Get started'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('I offer services'));
-      await tester.tap(find.text('I offer services'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Choose services and areas'));
       expect(find.text('Finish your business setup'), findsOneWidget);

@@ -1173,6 +1173,19 @@ class DemoStore {
       notify(userId!, 'Demo promotion activated. No money was charged.');
       return row;
     }
+    if (kind == 'commission') {
+      ownProfile();
+      return {
+        'balance': '0.00',
+        'due_at': null,
+        'rate_percent': 10,
+        'daily_deadline': '17:00',
+        'timezone': 'Asia/Dhaka',
+        'locked': false,
+        'entries': <Json>[],
+        'payments': <Json>[],
+      };
+    }
     if (kind == 'analytics') {
       final user = account(), mine = rows('bookings').where(participant);
       return {

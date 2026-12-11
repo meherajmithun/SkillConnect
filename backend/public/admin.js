@@ -126,8 +126,15 @@ async function metrics() {
   const data = await api("analytics/");
   $("metrics").replaceChildren();
   for (const [key, value] of Object.entries(data)) {
-    const item = document.createElement("span");
-    item.textContent = `${key.replaceAll("_", " ")}: ${value}`;
+    const item = document.createElement("div");
+    item.className = "metric";
+    const label = document.createElement("span");
+    label.className = "metric-label";
+    label.textContent = key.replaceAll("_", " ");
+    const amount = document.createElement("strong");
+    amount.className = "metric-value";
+    amount.textContent = String(value);
+    item.append(label, amount);
     $("metrics").append(item);
   }
 }
@@ -135,6 +142,8 @@ async function load() {
   feedback();
   const data = await api(`admin/${resource}/`);
   $("heading").textContent = resource[0].toUpperCase() + resource.slice(1);
+  $("resource-summary").textContent =
+    `${data.count} ${data.count === 1 ? "record" : "records"}`;
   const note = $("resource-note");
   note.hidden = resource !== "commissions";
   note.textContent =
@@ -251,6 +260,10 @@ async function load() {
     tr.dataset.record = JSON.stringify(row);
     for (const key of keys) {
       const td = document.createElement("td");
+      td.dataset.label =
+        key === "commission_due_date"
+          ? "Commission due date"
+          : key.replaceAll("_", " ");
       td.textContent =
         typeof row[key] === "object" && row[key] != null
           ? JSON.stringify(row[key])
@@ -262,6 +275,8 @@ async function load() {
       tr.append(td);
     }
     const actions = document.createElement("td");
+    actions.className = "actions-cell";
+    actions.dataset.label = "Actions";
     const toggle = (field, label) =>
       actions.append(
         button(label, async () => {
