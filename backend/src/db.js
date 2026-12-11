@@ -185,6 +185,70 @@ export async function openDatabase(config) {
           throw err;
         }
       }
+      // Migration 5: details and appointments for each company service.
+      const migration5 = async (tx) => {
+        if (
+          await tx.one("SELECT version FROM schema_migrations WHERE version=5")
+        )
+          return;
+        for (const [table, column, definition] of [
+          ["professional_categories", "starting_price", "TEXT"],
+          [
+            "professional_categories",
+            "description",
+            "TEXT NOT NULL DEFAULT ''",
+          ],
+          [
+            "professional_categories",
+            "duration_minutes",
+            "INTEGER NOT NULL DEFAULT 60",
+          ],
+          ["portfolio", "category_id", "INTEGER REFERENCES categories(id)"],
+          ["slots", "category_id", "INTEGER REFERENCES categories(id)"],
+        ]) {
+          if (postgres) {
+            await tx.query(
+              `ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS ${column} ${definition}`,
+            );
+          } else {
+            const columns = await tx.all(
+              `SELECT name FROM pragma_table_info('${table}')`,
+            );
+            if (!columns.some((item) => item.name === column))
+              await tx.query(
+                `ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`,
+              );
+          }
+        }
+        await tx.query(
+          "INSERT INTO schema_migrations (version,applied_at) VALUES (5,?) ON CONFLICT(version) DO NOTHING",
+          [new Date().toISOString()],
+        );
+      };
+      if (postgres) {
+        const client = await pool.connect();
+        try {
+          await client.query("BEGIN");
+          await migration5(
+            connection((sql, params) => client.query(sql, params), true),
+          );
+          await client.query("COMMIT");
+        } catch (err) {
+          await client.query("ROLLBACK");
+          throw err;
+        } finally {
+          client.release();
+        }
+      } else {
+        sqlite.exec("BEGIN IMMEDIATE");
+        try {
+          await migration5(base);
+          sqlite.exec("COMMIT");
+        } catch (err) {
+          sqlite.exec("ROLLBACK");
+          throw err;
+        }
+      }
     },
     read: (task) => (postgres ? task(base) : enqueue(() => task(base))),
     transaction: (task) => {

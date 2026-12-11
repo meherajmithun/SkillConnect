@@ -6,9 +6,9 @@ import '../ui.dart';
 import 'account.dart';
 import 'server.dart';
 
-const _night = Color(0xFF071824);
-const _ice = Color(0xFFF4F8FF);
-const _aqua = Color(0xFF43D3C6);
+const _night = night;
+const _ice = ice;
+const _aqua = aqua;
 
 class WelcomeScreen extends StatefulWidget {
   final Api api;
@@ -297,7 +297,7 @@ class _RoleChoice extends StatelessWidget {
                   title: 'I need a service',
                   description: 'Find professionals, request quotes and keep every booking in one place.',
                   icon: Icons.travel_explore_rounded,
-                  accent: const Color(0xFF8FB0FF),
+                  accent: sky,
                   onTap: onCustomer,
                 ),
                 const SizedBox(height: 16),
@@ -535,7 +535,7 @@ class _ConnectionBackdropPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final glow = Paint()
       ..shader =
-          const RadialGradient(colors: [Color(0x443A72E8), Color(0x00071824)])
+          const RadialGradient(colors: [Color(0x442354C6), Color(0x00091B28)])
               .createShader(
                 Rect.fromCircle(
                   center: Offset(size.width * .78, size.height * .18),

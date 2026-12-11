@@ -4,7 +4,7 @@ import { mkdir, writeFile, unlink } from "node:fs/promises";
 import multer from "multer";
 import sharp from "sharp";
 import { ownProfile } from "./marketplace.js";
-import { reject, text, find, paginate } from "./validation.js";
+import { reject, text, find, paginate, integer } from "./validation.js";
 
 export function uploadRoutes(app, db, config, auth) {
   const upload = multer({
@@ -12,7 +12,7 @@ export function uploadRoutes(app, db, config, auth) {
     limits: {
       fileSize: 5 * 1024 * 1024,
       files: 1,
-      fields: 2,
+      fields: 3,
       fieldSize: 4000,
     },
   }).single("image");
@@ -20,6 +20,7 @@ export function uploadRoutes(app, db, config, auth) {
     id: row.id,
     title: row.title,
     description: row.description,
+    category_id: row.category_id,
     image: row.image
       ? new URL(
           row.image,
@@ -91,16 +92,29 @@ export function uploadRoutes(app, db, config, auth) {
       title: text(req.body.title, "project title", 120),
       description: text(req.body.description ?? "", "description", 1000, true),
       image: "",
+      category_id:
+        req.body.category_id == null || req.body.category_id === ""
+          ? null
+          : integer(req.body.category_id, "service"),
     };
     values.image = await image(req.file);
     let row;
     try {
-      row = await db.transaction(async (tx) =>
-        tx.insert("portfolio", {
-          professional_id: (await ownProfile(tx, req.user)).id,
+      row = await db.transaction(async (tx) => {
+        const pro = await ownProfile(tx, req.user);
+        if (
+          values.category_id &&
+          !(await tx.one(
+            "SELECT 1 FROM professional_categories WHERE professional_id=? AND category_id=?",
+            [pro.id, values.category_id],
+          ))
+        )
+          reject("Choose a service offered by your company.");
+        return tx.insert("portfolio", {
+          professional_id: pro.id,
           ...values,
-        }),
-      );
+        });
+      });
     } catch (error) {
       if (values.image) await removeImage(values.image);
       throw error;
@@ -138,6 +152,11 @@ export function uploadRoutes(app, db, config, auth) {
             1000,
             true,
           );
+        if ("category_id" in req.body)
+          values.category_id =
+            req.body.category_id == null || req.body.category_id === ""
+              ? null
+              : integer(req.body.category_id, "service");
         const filename = await image(req.file);
         if (filename) values.image = filename;
         let previous, row;
@@ -146,6 +165,14 @@ export function uploadRoutes(app, db, config, auth) {
             const pro = await ownProfile(tx, req.user);
             previous = await find(tx, "portfolio", req.params.id);
             if (previous.professional_id !== pro.id) reject("Not found.", 404);
+            if (
+              values.category_id &&
+              !(await tx.one(
+                "SELECT 1 FROM professional_categories WHERE professional_id=? AND category_id=?",
+                [pro.id, values.category_id],
+              ))
+            )
+              reject("Choose a service offered by your company.");
             return tx.update("portfolio", previous.id, values);
           });
         } catch (error) {

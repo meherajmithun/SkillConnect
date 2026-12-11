@@ -399,6 +399,176 @@ test("provider onboarding publishes selected services and areas for real custome
   );
 });
 
+test("company registration and service details support distinct prices", async () => {
+  const registered = await request("POST", "auth/register/", {
+    username: "company_owner",
+    email: "company-owner@example.com",
+    password,
+    first_name: "Hasan",
+    last_name: "Karim",
+    phone: "+8801700000001",
+    role: "professional",
+    business_name: "ShebaFix Home Services",
+  });
+  assert.equal(registered.status, 201);
+  const token = (await login("company_owner")).access;
+  assert.equal(
+    (await request("GET", "profile/", null, token)).data.business_name,
+    "ShebaFix Home Services",
+  );
+  const cleaner = await db.insert("categories", {
+    name: "Cleaner",
+    icon: "cleaning_services",
+  });
+  const updated = await request(
+    "PATCH",
+    "profile/",
+    {
+      area_ids: [world.area.id],
+      services: [
+        {
+          category_id: world.category.id,
+          starting_price: "500.00",
+          description: "Lighting and switchboard repairs",
+          duration_minutes: 60,
+        },
+        {
+          category_id: cleaner.id,
+          starting_price: "800.00",
+          description: "Apartment deep cleaning",
+          duration_minutes: 120,
+        },
+      ],
+    },
+    token,
+  );
+  assert.equal(updated.status, 200);
+  assert.deepEqual(
+    updated.data.categories.map((item) => [item.name, item.starting_price]),
+    [
+      ["Cleaner", "800.00"],
+      ["Electrician", "500.00"],
+    ],
+  );
+  assert.equal(updated.data.categories[0].duration_minutes, 120);
+  const legacyUpdate = await request(
+    "PATCH",
+    "profile/",
+    { category_ids: [world.category.id, cleaner.id] },
+    token,
+  );
+  assert.equal(legacyUpdate.status, 200);
+  assert.equal(
+    legacyUpdate.data.categories[0].description,
+    "Apartment deep cleaning",
+  );
+});
+
+test("service appointments can be filtered, repeated and edited without mismatched bookings", async () => {
+  const cleaner = await db.insert("categories", {
+    name: "Cleaner",
+    icon: "cleaning_services",
+  });
+  const updated = await request(
+    "PATCH",
+    "profile/",
+    { category_ids: [world.category.id, cleaner.id], schedule_enabled: true },
+    world.proToken,
+  );
+  assert.equal(updated.status, 200);
+  const start = future(5);
+  const end = new Date(Date.parse(start) + 3600000).toISOString();
+  const created = await request(
+    "POST",
+    "slots/",
+    { starts_at: start, ends_at: end, category_id: world.category.id },
+    world.proToken,
+  );
+  assert.equal(created.status, 201);
+  assert.equal(
+    (
+      await request(
+        "GET",
+        `professionals/${world.pro.id}/availability/?category=${cleaner.id}`,
+      )
+    ).data.slots.length,
+    0,
+  );
+  assert.equal(
+    (
+      await request(
+        "GET",
+        `professionals/${world.pro.id}/availability/?category=${world.category.id}`,
+      )
+    ).data.slots.length,
+    1,
+  );
+  const wrongService = await request(
+    "POST",
+    "bookings/",
+    {
+      ...bookingBody(),
+      category: cleaner.id,
+      scheduled_at: start,
+      slot: created.data.id,
+    },
+    world.customerToken,
+  );
+  assert.equal(wrongService.status, 400);
+  const moved = new Date(Date.parse(start) + 86400000).toISOString();
+  const edited = await request(
+    "PATCH",
+    `slots/${created.data.id}/`,
+    {
+      starts_at: moved,
+      ends_at: new Date(Date.parse(moved) + 3600000).toISOString(),
+    },
+    world.proToken,
+  );
+  assert.equal(edited.status, 200);
+  assert.equal(edited.data.category_id, world.category.id);
+  const weeklyStart = future(10);
+  const weekly = await request(
+    "POST",
+    "slots/weekly/",
+    {
+      starts_at: weeklyStart,
+      ends_at: new Date(Date.parse(weeklyStart) + 3600000).toISOString(),
+      category_id: cleaner.id,
+      weeks: 4,
+    },
+    world.proToken,
+  );
+  assert.equal(weekly.status, 201);
+  assert.equal(weekly.data.count, 4);
+  assert.equal(
+    (
+      await request(
+        "POST",
+        "slots/weekly/",
+        {
+          starts_at: weeklyStart,
+          ends_at: new Date(Date.parse(weeklyStart) + 3600000).toISOString(),
+          weeks: 4,
+        },
+        world.proToken,
+      )
+    ).status,
+    400,
+  );
+  const form = new FormData();
+  form.set("title", "Switchboard repair");
+  form.set("description", "Repaired wiring and two switches");
+  form.set("category_id", String(world.category.id));
+  const portfolio = await fetch(`${origin}/api/portfolio/`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${world.proToken}` },
+    body: form,
+  });
+  assert.equal(portfolio.status, 201);
+  assert.equal((await portfolio.json()).category_id, world.category.id);
+});
+
 test("portfolio edits preserve photos and reject other users", async () => {
   const work = await db.insert("portfolio", {
     professional_id: world.pro.id,

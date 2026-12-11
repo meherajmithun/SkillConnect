@@ -122,6 +122,142 @@ function button(label, task) {
   });
   return element;
 }
+function editFields(resourceName, row) {
+  const fields =
+    resourceName === "categories"
+      ? ["name", "icon", ...(row ? ["active"] : [])]
+      : resourceName === "areas"
+        ? ["name", "city", "latitude", "longitude"]
+        : ["name", "days", "price", ...(row ? ["active"] : [])];
+  return fields.map((key) => ({
+    name: key,
+    label: key.replaceAll("_", " "),
+    type: ["days", "latitude", "longitude", "price"].includes(key)
+      ? "number"
+      : "text",
+    step: key === "days" ? "1" : "any",
+    ...(key === "days" || key === "price" ? { min: "1" } : {}),
+    ...(key === "latitude" ? { min: "-90", max: "90" } : {}),
+    ...(key === "longitude" ? { min: "-180", max: "180" } : {}),
+    ...(key === "active"
+      ? {
+          options: [
+            ["true", "Active"],
+            ["false", "Inactive"],
+          ],
+        }
+      : {}),
+    value:
+      key === "active" && row
+        ? [true, 1, "true", "1"].includes(row[key])
+          ? "true"
+          : "false"
+        : row?.[key],
+  }));
+}
+function itemName(resourceName) {
+  return (
+    { categories: "category", areas: "area", packages: "package" }[
+      resourceName
+    ] || "item"
+  );
+}
+function fieldValues(fields, values) {
+  return Object.fromEntries(
+    fields.map(({ name, type }) => [
+      name,
+      name === "active"
+        ? values[name] === "true"
+        : type === "number"
+          ? Number(values[name])
+          : values[name].trim(),
+    ]),
+  );
+}
+function recordValue(key, value) {
+  if (key === "commission_due_date")
+    return value ? displayDate(value, true) : "Standard deadline";
+  if (value == null || value === "") return "—";
+  if (
+    [
+      "active",
+      "is_active",
+      "verified",
+      "visible",
+      "resolved",
+      "available",
+    ].includes(key)
+  )
+    return [true, 1, "true", "1"].includes(value) ? "Yes" : "No";
+  if (Array.isArray(value))
+    return value.length
+      ? value
+          .map((item) =>
+            typeof item === "object" && item !== null
+              ? item.name ||
+                item.title ||
+                item.business_name ||
+                (item.id == null ? JSON.stringify(item) : `#${item.id}`)
+              : String(item),
+          )
+          .join(", ")
+      : "—";
+  return typeof value === "object" ? JSON.stringify(value) : String(value);
+}
+function actionDialog({ title, description = "", fields = [], submitLabel }) {
+  const dialog = $("action-dialog");
+  const form = $("action-form");
+  const container = $("action-fields");
+  form.reset();
+  container.replaceChildren();
+  $("action-dialog-title").textContent = title;
+  $("action-dialog-description").textContent = description;
+  $("action-dialog-description").hidden = !description;
+  $("submit-action").textContent = submitLabel;
+  for (const field of fields) {
+    const label = document.createElement("label");
+    label.textContent = field.label;
+    let control;
+    if (field.options) {
+      control = document.createElement("select");
+      for (const [value, text] of field.options)
+        control.add(new Option(text, value));
+    } else {
+      control = document.createElement("input");
+      control.type = field.type || "text";
+      if (field.step) control.step = field.step;
+      if (field.min != null) control.min = field.min;
+      if (field.max != null) control.max = field.max;
+    }
+    control.name = field.name;
+    control.required = field.required !== false;
+    control.value = field.value == null ? "" : String(field.value);
+    label.append(control);
+    container.append(label);
+  }
+  return new Promise((resolve) => {
+    let values = null;
+    const submit = (event) => {
+      event.preventDefault();
+      values = Object.fromEntries(new FormData(form));
+      dialog.close();
+    };
+    const cancel = () => dialog.close();
+    form.addEventListener("submit", submit);
+    $("cancel-action").addEventListener("click", cancel);
+    dialog.addEventListener(
+      "close",
+      () => {
+        form.removeEventListener("submit", submit);
+        $("cancel-action").removeEventListener("click", cancel);
+        resolve(values);
+      },
+      { once: true },
+    );
+    dialog.showModal();
+    container.querySelector("input, select")?.focus();
+  });
+}
 async function metrics() {
   const data = await api("analytics/");
   $("metrics").replaceChildren();
@@ -206,19 +342,39 @@ async function load() {
     resource === "commissions" && canFinance
       ? button("Commission settings", async () => {
           const settings = await api("admin/commission/settings/");
-          const rate = prompt("Commission percentage", settings.rate_percent);
-          if (rate == null) return;
-          const daily_deadline = prompt(
-            "Daily deadline (HH:MM)",
-            settings.daily_deadline,
-          );
-          if (daily_deadline == null) return;
-          const timezone = prompt("IANA time zone", settings.timezone);
-          if (timezone == null) return;
+          const values = await actionDialog({
+            title: "Commission settings",
+            description:
+              "Set the rate and daily deadline for business payments.",
+            submitLabel: "Save settings",
+            fields: [
+              {
+                name: "rate_percent",
+                label: "Commission percentage",
+                type: "number",
+                min: "0",
+                max: "100",
+                step: "0.01",
+                value: settings.rate_percent,
+              },
+              {
+                name: "daily_deadline",
+                label: "Daily deadline",
+                type: "time",
+                value: settings.daily_deadline,
+              },
+              {
+                name: "timezone",
+                label: "Time zone",
+                value: settings.timezone,
+              },
+            ],
+          });
+          if (!values) return;
           await api("admin/commission/settings/", "PATCH", {
-            rate_percent: Number(rate),
-            daily_deadline,
-            timezone,
+            rate_percent: Number(values.rate_percent),
+            daily_deadline: values.daily_deadline,
+            timezone: values.timezone.trim(),
           });
           await refresh();
         })
@@ -264,14 +420,7 @@ async function load() {
         key === "commission_due_date"
           ? "Commission due date"
           : key.replaceAll("_", " ");
-      td.textContent =
-        typeof row[key] === "object" && row[key] != null
-          ? JSON.stringify(row[key])
-          : key === "commission_due_date" && !row[key]
-            ? "Standard deadline"
-            : key === "commission_due_date"
-              ? displayDate(row[key], true)
-              : String(row[key] ?? "");
+      td.textContent = recordValue(key, row[key]);
       tr.append(td);
     }
     const actions = document.createElement("td");
@@ -295,11 +444,23 @@ async function load() {
     if (resource === "reports" && canContent)
       actions.append(
         button(row.resolved ? "Reopen" : "Resolve", async () => {
-          const resolution = prompt("Resolution notes", row.resolution);
-          if (resolution == null) return;
+          const values = await actionDialog({
+            title: row.resolved ? "Reopen report" : "Resolve report",
+            description: `Report #${row.id}`,
+            submitLabel: row.resolved ? "Reopen report" : "Save resolution",
+            fields: [
+              {
+                name: "resolution",
+                label: "Resolution notes",
+                value: row.resolution || "",
+                required: false,
+              },
+            ],
+          });
+          if (!values) return;
           await api(`admin/reports/${row.id}/`, "PATCH", {
             resolved: !Boolean(row.resolved),
-            resolution,
+            resolution: values.resolution.trim(),
           });
           await refresh();
         }),
@@ -308,10 +469,13 @@ async function load() {
       if (row.status === "pending")
         actions.append(
           button("Confirm received payment", async () => {
-            if (
-              !confirm("Has payment been received and independently verified?")
-            )
-              return;
+            const confirmed = await actionDialog({
+              title: "Confirm promotion payment",
+              description:
+                "Approve this promotion only after its payment has been received and independently verified.",
+              submitLabel: "Confirm payment",
+            });
+            if (!confirmed) return;
             await api(`admin/promotions/${row.id}/confirm/`, "POST", {
               confirm: true,
             });
@@ -321,7 +485,13 @@ async function load() {
       if (row.status !== "cancelled")
         actions.append(
           button("Cancel", async () => {
-            if (!confirm("Cancel this promotion?")) return;
+            const confirmed = await actionDialog({
+              title: "Cancel promotion",
+              description:
+                "This promotion will stop appearing in sponsored results.",
+              submitLabel: "Cancel promotion",
+            });
+            if (!confirmed) return;
             await api(`admin/promotions/${row.id}/cancel/`, "POST", {});
             await refresh();
           }),
@@ -330,22 +500,37 @@ async function load() {
     if (resource === "commissions" && canFinance && Number(row.balance) > 0) {
       actions.append(
         button("Record and approve payment", async () => {
-          const amount = prompt("Amount received (BDT)", row.balance);
-          if (amount == null) return;
-          const reference = prompt("External payment reference / receipt", "");
-          if (reference == null || !reference.trim()) return;
-          if (
-            !confirm(
-              `Confirm receipt and approve BDT ${amount} for ${row.business_name}?`,
-            )
-          )
-            return;
+          const values = await actionDialog({
+            title: "Record and approve payment",
+            description: `Confirm the external payment for ${row.business_name} before saving it.`,
+            submitLabel: "Approve payment",
+            fields: [
+              {
+                name: "amount",
+                label: "Amount received (BDT)",
+                type: "number",
+                min: "0.01",
+                step: "0.01",
+                value: row.balance,
+              },
+              { name: "reference", label: "Payment reference or receipt" },
+              {
+                name: "confirm",
+                label: "Payment verified",
+                options: [
+                  ["", "Choose confirmation"],
+                  ["true", "I have verified this payment"],
+                ],
+              },
+            ],
+          });
+          if (!values) return;
           await api(
             `admin/commissions/${row.professional_id}/payments/`,
             "POST",
             {
-              amount: Number(amount),
-              reference,
+              amount: Number(values.amount),
+              reference: values.reference.trim(),
               confirm: true,
             },
           );
@@ -464,24 +649,19 @@ async function load() {
     if (["categories", "areas", "packages"].includes(resource) && canSuper)
       actions.append(
         button("Edit", async () => {
-          const fields =
-            resource === "categories"
-              ? ["name", "icon", "active"]
-              : resource === "areas"
-                ? ["name", "city", "latitude", "longitude"]
-                : ["name", "days", "price", "active"];
-          const values = {};
-          for (const key of fields) {
-            const answer = prompt(key, String(row[key]));
-            if (answer == null) return;
-            values[key] =
-              key === "active"
-                ? ["true", "1"].includes(answer)
-                : ["days", "latitude", "longitude"].includes(key)
-                  ? Number(answer)
-                  : answer;
-          }
-          await api(`admin/${resource}/${row.id}/`, "PATCH", values);
+          const fields = editFields(resource, row);
+          const values = await actionDialog({
+            title: `Edit ${itemName(resource)}`,
+            description: `Update record #${row.id}.`,
+            submitLabel: "Save changes",
+            fields,
+          });
+          if (!values) return;
+          await api(
+            `admin/${resource}/${row.id}/`,
+            "PATCH",
+            fieldValues(fields, values),
+          );
           await refresh();
         }),
       );
@@ -549,22 +729,16 @@ $("clear-filters").addEventListener("click", () => {
   applyFilters();
 });
 $("add").addEventListener("click", async () => {
-  const fields =
-    resource === "categories"
-      ? ["name", "icon"]
-      : resource === "areas"
-        ? ["name", "city", "latitude", "longitude"]
-        : ["name", "days", "price"];
-  const values = {};
-  for (const key of fields) {
-    const answer = prompt(key);
-    if (answer == null) return;
-    values[key] = ["days", "latitude", "longitude"].includes(key)
-      ? Number(answer)
-      : answer;
-  }
+  const fields = editFields(resource);
+  const values = await actionDialog({
+    title: `Add ${itemName(resource)}`,
+    description: `Create a new ${itemName(resource)} for the marketplace.`,
+    submitLabel: "Add item",
+    fields,
+  });
+  if (!values) return;
   try {
-    await api(`admin/${resource}/`, "POST", values);
+    await api(`admin/${resource}/`, "POST", fieldValues(fields, values));
     await refresh();
   } catch (error) {
     feedback(error);

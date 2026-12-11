@@ -104,7 +104,10 @@ class _MessagesScreenState extends State<MessagesScreen>
             if (error != null)
               Padding(
                 padding: const EdgeInsets.all(12),
-                child: Text(error!, style: const TextStyle(color: Colors.red)),
+                child: Text(
+                  error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
               ),
             if (data == null && error == null) const LinearProgressIndicator(),
             if (data?['next'] != null || page > 1)

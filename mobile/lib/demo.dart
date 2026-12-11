@@ -342,7 +342,18 @@ class DemoStore {
       'name': '${owner['first_name']} ${owner['last_name']}',
       'phone': owner['phone'],
       'categories': [
-        for (final id in row['category_ids']) byId('categories', id),
+        for (final id in row['category_ids'])
+          {
+            ...byId('categories', id),
+            'starting_price':
+                (row['service_details'] as Map?)?['$id']?['starting_price'] ??
+                row['starting_price'],
+            'description':
+                (row['service_details'] as Map?)?['$id']?['description'] ?? '',
+            'duration_minutes':
+                (row['service_details'] as Map?)?['$id']?['duration_minutes'] ??
+                60,
+          },
       ],
       'areas': [for (final id in row['area_ids']) byId('areas', id)],
       'rating': reviews.isEmpty
@@ -350,6 +361,11 @@ class DemoStore {
           : reviews.fold<double>(0, (n, r) => n + (r['rating'] as num)) /
                 reviews.length,
       'review_count': reviews.length,
+      'completed_jobs': rows('bookings')
+          .where(
+            (b) => b['professional'] == row['id'] && b['status'] == 'completed',
+          )
+          .length,
       'distance_km': distance,
       'promoted': activePromotions.isNotEmpty,
     };
@@ -549,7 +565,8 @@ class DemoStore {
           rows('professionals').add({
             'id': nextId('professionals'),
             'user': row['id'],
-            'business_name': '${row['first_name']}’s business',
+            'business_name':
+                body['business_name'] ?? '${row['first_name']}’s business',
             'bio': '',
             'skills': '',
             'experience_years': 0,
@@ -680,6 +697,7 @@ class DemoStore {
           );
         }
         if (parts[2] == 'availability') {
+          final selectedCategory = int.tryParse('${query['category']}');
           return {
             'schedule_enabled': pro['schedule_enabled'],
             'slots': pro['available'] != true
@@ -690,6 +708,9 @@ class DemoStore {
                             s['professional'] == pro['id'] &&
                             DateTime.parse(s['starts_at'])
                                 .isAfter(DateTime.now()) &&
+                            (selectedCategory == null ||
+                                s['category_id'] == null ||
+                                s['category_id'] == selectedCategory) &&
                             !conflicts(
                               pro['id'],
                               DateTime.parse(s['starts_at']),
@@ -754,6 +775,20 @@ class DemoStore {
         ]) {
           if (body.containsKey(key)) pro[key] = body[key];
         }
+        if (body.containsKey('services')) {
+          final services = (body['services'] as List).cast<Json>();
+          pro['category_ids'] = [
+            for (final item in services) item['category_id'],
+          ];
+          pro['service_details'] = {
+            for (final item in services)
+              '${item['category_id']}': {
+                'starting_price': item['starting_price'],
+                'description': item['description'],
+                'duration_minutes': item['duration_minutes'],
+              },
+          };
+        }
       }
       return profile(pro);
     }
@@ -765,8 +800,11 @@ class DemoStore {
             .where((p) => '${p['id']}' == parts[1])
             .firstOrNull;
         if (row == null) throw ApiException('Project not found.', 404);
-        for (final key in ['title', 'description', 'image']) {
+        for (final key in ['title', 'description', 'image', 'category_id']) {
           if (body.containsKey(key)) row[key] = body[key];
+        }
+        if (row['category_id'] is String) {
+          row['category_id'] = int.tryParse(row['category_id']);
         }
         return row;
       }
@@ -778,6 +816,7 @@ class DemoStore {
         ...body,
         'id': portfolio.fold<int>(0, (n, p) => math.max(n, p['id'] as int)) + 1,
         'image': body['image'],
+        'category_id': int.tryParse('${body['category_id'] ?? ''}'),
       };
       (pro['portfolio'] as List).add(row);
       return row;
@@ -795,6 +834,48 @@ class DemoStore {
           query,
         );
       }
+      if (method == 'POST' && parts.length > 1 && parts[1] == 'weekly') {
+        final weeks = int.tryParse('${body['weeks']}') ?? 0;
+        if (weeks < 2 || weeks > 12) {
+          throw ApiException('Choose 2–12 weeks.');
+        }
+        final firstStart = DateTime.parse(body['starts_at']);
+        final firstEnd = DateTime.parse(body['ends_at']);
+        final proposed = <Json>[];
+        for (var index = 0; index < weeks; index++) {
+          final start = firstStart.add(Duration(days: index * 7));
+          final end = firstEnd.add(Duration(days: index * 7));
+          final minutes = end.difference(start).inMinutes;
+          if (!start.isAfter(DateTime.now()) ||
+              start.isAfter(DateTime.now().add(const Duration(days: 90))) ||
+              minutes < 30 ||
+              minutes > 480) {
+            throw ApiException(
+              'All weekly appointments must be within 90 days.',
+            );
+          }
+          if ([...rows(kind), ...proposed].any(
+                (s) =>
+                    s['professional'] == pro['id'] &&
+                    DateTime.parse(s['starts_at']).isBefore(end) &&
+                    DateTime.parse(s['ends_at']).isAfter(start),
+              ) ||
+              conflicts(pro['id'], start, end)) {
+            throw ApiException(
+              'Week ${index + 1} overlaps another appointment.',
+            );
+          }
+          proposed.add({
+            'id': nextId(kind) + index,
+            'professional': pro['id'],
+            'starts_at': start.toIso8601String(),
+            'ends_at': end.toIso8601String(),
+            'category_id': body['category_id'],
+          });
+        }
+        rows(kind).addAll(proposed);
+        return {'count': proposed.length, 'results': proposed};
+      }
       if (method == 'DELETE') {
         final slot = byId(kind, parts[1]);
         if (slot['professional'] != pro['id']) {
@@ -805,6 +886,36 @@ class DemoStore {
         }
         rows(kind).remove(slot);
         return null;
+      }
+      if (method == 'PATCH') {
+        final slot = byId(kind, parts[1]);
+        if (slot['professional'] != pro['id']) {
+          throw ApiException('This slot belongs to another demo professional.');
+        }
+        if (rows('bookings').any((b) => b['slot'] == slot['id'])) {
+          throw ApiException('This slot has booking history.');
+        }
+        final start = DateTime.parse(body['starts_at'] ?? slot['starts_at']);
+        final end = DateTime.parse(body['ends_at'] ?? slot['ends_at']);
+        final minutes = end.difference(start).inMinutes;
+        if (!start.isAfter(DateTime.now()) ||
+            start.isAfter(DateTime.now().add(const Duration(days: 90))) ||
+            minutes < 30 ||
+            minutes > 480) {
+          throw ApiException('Choose a future 30–480 minute appointment.');
+        }
+        if (rows(kind).any(
+              (s) =>
+                  s['professional'] == pro['id'] &&
+                  s['id'] != slot['id'] &&
+                  DateTime.parse(s['starts_at']).isBefore(end) &&
+                  DateTime.parse(s['ends_at']).isAfter(start),
+            ) ||
+            conflicts(pro['id'], start, end)) {
+          throw ApiException('This appointment overlaps another reservation.');
+        }
+        slot.addAll(body);
+        return slot;
       }
       final start = DateTime.parse(body['starts_at']),
           end = DateTime.parse(body['ends_at']);

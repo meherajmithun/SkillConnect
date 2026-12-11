@@ -6,28 +6,37 @@ import '../ui.dart';
 Future<Json?> chooseAppointment(
   BuildContext context,
   Api api,
-  int professional,
-) => Navigator.push<Json>(
+  int professional, {
+  int? category,
+}) => Navigator.push<Json>(
   context,
   MaterialPageRoute(
-    builder: (_) => AppointmentScreen(api: api, professional: professional),
+    builder: (_) => AppointmentScreen(
+      api: api,
+      professional: professional,
+      category: category,
+    ),
   ),
 );
 
 class AppointmentScreen extends StatelessWidget {
   final Api api;
   final int professional;
+  final int? category;
   const AppointmentScreen({
     super.key,
     required this.api,
     required this.professional,
+    this.category,
   });
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Choose an appointment')),
     body: LoadView<Json>(
-      load: () async =>
-          await api.get('professionals/$professional/availability/'),
+      load: () async => await api.get(
+        'professionals/$professional/availability/',
+        query: {if (category != null) 'category': category},
+      ),
       builder: (data, reload) => PageBody(
         width: 620,
         children: [
@@ -42,26 +51,29 @@ class AppointmentScreen extends StatelessWidget {
           ),
           const Gap(),
           for (final slot in data['slots'])
-            Card(
-              child: ListTile(
-                leading: const Icon(
-                  Icons.event_available_outlined,
-                  color: teal,
+            if (category == null ||
+                slot['category_id'] == null ||
+                slot['category_id'] == category)
+              Card(
+                child: ListTile(
+                  leading: const Icon(
+                    Icons.event_available_outlined,
+                    color: teal,
+                  ),
+                  title: Text(dateLabel(slot['starts_at'])),
+                  subtitle: Text('Until ${dateLabel(slot['ends_at'])}'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    final start = DateTime.parse(slot['starts_at']);
+                    final end = DateTime.parse(slot['ends_at']);
+                    Navigator.pop(context, <String, dynamic>{
+                      'slot': slot['id'],
+                      'scheduled_at': start.toUtc().toIso8601String(),
+                      'duration_minutes': end.difference(start).inMinutes,
+                    });
+                  },
                 ),
-                title: Text(dateLabel(slot['starts_at'])),
-                subtitle: Text('Until ${dateLabel(slot['ends_at'])}'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  final start = DateTime.parse(slot['starts_at']);
-                  final end = DateTime.parse(slot['ends_at']);
-                  Navigator.pop(context, <String, dynamic>{
-                    'slot': slot['id'],
-                    'scheduled_at': start.toUtc().toIso8601String(),
-                    'duration_minutes': end.difference(start).inMinutes,
-                  });
-                },
               ),
-            ),
           if ((data['slots'] as List).isEmpty)
             const EmptyState(
               'No published appointments',
@@ -97,7 +109,14 @@ class AppointmentScreen extends StatelessWidget {
 
 class AddAppointmentScreen extends StatefulWidget {
   final bool publishing;
-  const AddAppointmentScreen({super.key, this.publishing = false});
+  final DateTime? initialDate;
+  final int? initialDuration;
+  const AddAppointmentScreen({
+    super.key,
+    this.publishing = false,
+    this.initialDate,
+    this.initialDuration,
+  });
   @override
   State<AddAppointmentScreen> createState() => _AddAppointmentScreenState();
 }
@@ -105,6 +124,13 @@ class AddAppointmentScreen extends StatefulWidget {
 class _AddAppointmentScreenState extends State<AddAppointmentScreen> {
   DateTime? date;
   int duration = 60;
+  @override
+  void initState() {
+    super.initState();
+    date = widget.initialDate;
+    duration = widget.initialDuration ?? 60;
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -128,7 +154,7 @@ class _AddAppointmentScreenState extends State<AddAppointmentScreen> {
             final now = DateTime.now();
             final day = await showDatePicker(
               context: context,
-              initialDate: now.add(const Duration(days: 1)),
+              initialDate: date ?? now.add(const Duration(days: 1)),
               firstDate: now,
               lastDate: now.add(const Duration(days: 90)),
             );
@@ -190,6 +216,7 @@ class ManageCalendarScreen extends StatefulWidget {
 
 class _ManageCalendarScreenState extends State<ManageCalendarScreen> {
   int page = 1;
+  int? serviceId;
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Availability calendar')),
@@ -202,6 +229,27 @@ class _ManageCalendarScreenState extends State<ManageCalendarScreen> {
       builder: (data, reload) => PageBody(
         width: 720,
         children: [
+          const SectionTitle(
+            'Publish times customers can book',
+            subtitle: 'Assign a time to one service, or leave it available for all your services.',
+          ),
+          DropdownButtonFormField<int?>(
+            initialValue: serviceId,
+            decoration: const InputDecoration(labelText: 'Appointment service'),
+            items: [
+              const DropdownMenuItem<int?>(
+                value: null,
+                child: Text('All services'),
+              ),
+              for (final service in data[0]['categories'])
+                DropdownMenuItem<int?>(
+                  value: service['id'],
+                  child: Text(service['name']),
+                ),
+            ],
+            onChanged: (value) => setState(() => serviceId = value),
+          ),
+          const Gap(8),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Require a published appointment'),
@@ -235,8 +283,54 @@ class _ManageCalendarScreenState extends State<ManageCalendarScreen> {
                 'ends_at': start
                     .add(Duration(minutes: selection['duration_minutes']))
                     .toIso8601String(),
+                if (serviceId != null) 'category_id': serviceId,
               });
               reload();
+            },
+          ),
+          const Gap(8),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.repeat_rounded),
+            label: const Text('Repeat a time every week'),
+            onPressed: () async {
+              final selection = await Navigator.push<Json>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const AddAppointmentScreen(publishing: true),
+                ),
+              );
+              if (selection == null || !context.mounted) return;
+              final weeks = await showDialog<int>(
+                context: context,
+                builder: (context) => SimpleDialog(
+                  title: const Text('Repeat for how many weeks?'),
+                  children: [
+                    for (final count in [4, 8, 12])
+                      SimpleDialogOption(
+                        onPressed: () => Navigator.pop(context, count),
+                        child: Text('$count weeks'),
+                      ),
+                  ],
+                ),
+              );
+              if (weeks == null) return;
+              try {
+                final start = DateTime.parse(selection['scheduled_at']);
+                await widget.api.post('slots/weekly/', {
+                  'starts_at': start.toIso8601String(),
+                  'ends_at': start
+                      .add(Duration(minutes: selection['duration_minutes']))
+                      .toIso8601String(),
+                  'weeks': weeks,
+                  if (serviceId != null) 'category_id': serviceId,
+                });
+                reload();
+                if (context.mounted) {
+                  showMessage(context, '$weeks weekly appointments published.');
+                }
+              } catch (error) {
+                if (context.mounted) showMessage(context, '$error');
+              }
             },
           ),
           const Gap(24),
@@ -250,7 +344,37 @@ class _ManageCalendarScreenState extends State<ManageCalendarScreen> {
             Card(
               child: ListTile(
                 title: Text(dateLabel(slot['starts_at'])),
-                subtitle: Text('Until ${dateLabel(slot['ends_at'])}'),
+                subtitle: Text(
+                  'Until ${dateLabel(slot['ends_at'])} · '
+                  '${slot['category_id'] == null ? 'All services' : (data[0]['categories'] as List).where((item) => item['id'] == slot['category_id']).firstOrNull?['name'] ?? 'Service'}',
+                ),
+                onTap: () async {
+                  final start = DateTime.parse(slot['starts_at']).toLocal();
+                  final end = DateTime.parse(slot['ends_at']).toLocal();
+                  final selection = await Navigator.push<Json>(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => AddAppointmentScreen(
+                        publishing: true,
+                        initialDate: start,
+                        initialDuration: end.difference(start).inMinutes,
+                      ),
+                    ),
+                  );
+                  if (selection == null) return;
+                  final nextStart = DateTime.parse(selection['scheduled_at']);
+                  try {
+                    await widget.api.patch('slots/${slot['id']}/', {
+                      'starts_at': nextStart.toIso8601String(),
+                      'ends_at': nextStart
+                          .add(Duration(minutes: selection['duration_minutes']))
+                          .toIso8601String(),
+                    });
+                    reload();
+                  } catch (error) {
+                    if (context.mounted) showMessage(context, '$error');
+                  }
+                },
                 trailing: IconButton(
                   tooltip: 'Remove appointment',
                   icon: const Icon(Icons.delete_outline),

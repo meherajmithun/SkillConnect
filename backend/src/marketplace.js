@@ -186,7 +186,11 @@ export async function profile(db, pro, req, options = {}) {
     req.user?.id === pro.user_id &&
     (await commissionBalance(db, pro.id)) > 0.009;
   const categories = await db.all(
-    "SELECT c.id,c.name,c.icon FROM categories c JOIN professional_categories pc ON pc.category_id=c.id WHERE pc.professional_id=? AND c.active=1 ORDER BY c.name",
+    "SELECT c.id,c.name,c.icon,COALESCE(pc.starting_price,?) AS starting_price,pc.description,pc.duration_minutes FROM categories c JOIN professional_categories pc ON pc.category_id=c.id WHERE pc.professional_id=? AND c.active=1 ORDER BY c.name",
+    [pro.starting_price, pro.id],
+  );
+  const completedJobs = await db.one(
+    "SELECT COUNT(*) AS count FROM bookings WHERE professional_id=? AND status='completed'",
     [pro.id],
   );
   const areas = await db.all(
@@ -198,7 +202,7 @@ export async function profile(db, pro, req, options = {}) {
     [pro.id],
   );
   const portfolio = await db.all(
-    "SELECT id,title,description,image FROM portfolio WHERE professional_id=? ORDER BY id",
+    "SELECT id,title,description,image,category_id FROM portfolio WHERE professional_id=? ORDER BY id",
     [pro.id],
   );
   const mediaOrigin =
@@ -241,6 +245,7 @@ export async function profile(db, pro, req, options = {}) {
     portfolio,
     rating: Number(reviews.rating || 0),
     review_count: Number(reviews.review_count),
+    completed_jobs: Number(completedJobs.count),
     distance_km: distance,
     promoted: Boolean(options.promotedIds?.has(pro.id)),
   };
@@ -302,7 +307,8 @@ async function rescheduleDetails(db, booking, scheduledValue, slotValue) {
     if (
       slot.professional_id !== pro.id ||
       slot.starts_at !== scheduled ||
-      slot.ends_at !== end
+      slot.ends_at !== end ||
+      (slot.category_id != null && slot.category_id !== booking.category_id)
     )
       reject("Choose a matching appointment from the professional’s calendar.");
   }
@@ -324,7 +330,8 @@ export async function createBooking(db, body, user, quote = null) {
     if (
       slot.professional_id !== data.pro.id ||
       slot.starts_at !== scheduled ||
-      slot.ends_at !== end
+      slot.ends_at !== end ||
+      (slot.category_id != null && slot.category_id !== data.category_id)
     )
       reject("The appointment must match this professional’s published slot.");
   }
@@ -617,13 +624,18 @@ export function marketplaceRoutes(app, db, config, auth) {
         const pro = await find(tx, "professionals", req.params.id);
         if (!(await find(tx, "users", pro.user_id)).is_active)
           reject("Not found.", 404);
+        const category = req.query.category
+          ? integer(req.query.category, "service")
+          : null;
         const all = pro.available
           ? await tx.all(
-              "SELECT * FROM slots WHERE professional_id=? AND starts_at>? AND starts_at<=? ORDER BY starts_at",
+              "SELECT * FROM slots WHERE professional_id=? AND starts_at>? AND starts_at<=? AND (? IS NULL OR category_id IS NULL OR category_id=?) ORDER BY starts_at",
               [
                 pro.id,
                 timestamp(),
                 new Date(Date.now() + 90 * 86400000).toISOString(),
+                category,
+                category,
               ],
             )
           : [];
@@ -634,6 +646,7 @@ export function marketplaceRoutes(app, db, config, auth) {
               id: s.id,
               starts_at: s.starts_at,
               ends_at: s.ends_at,
+              category_id: s.category_id,
             });
         return {
           schedule_enabled: Boolean(pro.schedule_enabled),
@@ -731,29 +744,78 @@ export function marketplaceRoutes(app, db, config, auth) {
           reject("Supply both valid coordinates or leave both empty.");
         if ("latitude" in b || "longitude" in b)
           Object.assign(values, { latitude: lat, longitude: lng });
-        for (const [key, table, column, source] of [
-          [
-            "category_ids",
-            "professional_categories",
-            "category_id",
-            "categories",
-          ],
-          ["area_ids", "professional_areas", "area_id", "areas"],
-        ]) {
-          if (!(key in b)) continue;
+        if ("services" in b || "category_ids" in b) {
           await assertCommissionClear(tx, pro.id);
-          if (!Array.isArray(b[key])) reject(`Use a list for ${key}.`);
-          const ids = [...new Set(b[key].map((id) => integer(id, key)))];
-          for (const id of ids) {
-            const target = await find(tx, source, id);
-            if (source === "categories" && !target.active)
-              reject("Choose an active service.");
+          const detailed = "services" in b;
+          const supplied = detailed ? b.services : b.category_ids;
+          if (!Array.isArray(supplied)) reject("Use a list for services.");
+          const previous = await tx.all(
+            "SELECT * FROM professional_categories WHERE professional_id=?",
+            [pro.id],
+          );
+          const seen = new Set();
+          const serviceRows = [];
+          for (const entry of supplied) {
+            const id = integer(
+              detailed ? entry?.category_id : entry,
+              "service ID",
+            );
+            if (seen.has(id)) continue;
+            seen.add(id);
+            const category = await find(tx, "categories", id);
+            if (!category.active) reject("Choose an active service.");
+            const old = previous.find((item) => item.category_id === id);
+            serviceRows.push({
+              professional_id: pro.id,
+              category_id: id,
+              starting_price: detailed
+                ? amount(
+                    entry.starting_price ??
+                      old?.starting_price ??
+                      pro.starting_price,
+                  )
+                : (old?.starting_price ?? null),
+              description: detailed
+                ? text(
+                    entry.description ?? old?.description ?? "",
+                    "service description",
+                    500,
+                    true,
+                  )
+                : (old?.description ?? ""),
+              duration_minutes: detailed
+                ? integer(
+                    entry.duration_minutes ?? old?.duration_minutes ?? 60,
+                    "service duration",
+                    30,
+                    480,
+                  )
+                : (old?.duration_minutes ?? 60),
+            });
           }
-          await tx.query(`DELETE FROM ${table} WHERE professional_id=?`, [
-            pro.id,
-          ]);
+          await tx.query(
+            "DELETE FROM professional_categories WHERE professional_id=?",
+            [pro.id],
+          );
+          for (const row of serviceRows)
+            await tx.insert("professional_categories", row);
+        }
+        if ("area_ids" in b) {
+          await assertCommissionClear(tx, pro.id);
+          if (!Array.isArray(b.area_ids)) reject("Use a list for areas.");
+          const ids = [
+            ...new Set(b.area_ids.map((id) => integer(id, "area ID"))),
+          ];
+          for (const id of ids) await find(tx, "areas", id);
+          await tx.query(
+            "DELETE FROM professional_areas WHERE professional_id=?",
+            [pro.id],
+          );
           for (const id of ids)
-            await tx.insert(table, { professional_id: pro.id, [column]: id });
+            await tx.insert("professional_areas", {
+              professional_id: pro.id,
+              area_id: id,
+            });
         }
         return profile(
           tx,
@@ -770,7 +832,7 @@ export function marketplaceRoutes(app, db, config, auth) {
         const pro = await ownProfile(tx, req.user);
         return paginate(
           await tx.all(
-            "SELECT id,starts_at,ends_at FROM slots WHERE professional_id=? AND ends_at>? ORDER BY starts_at",
+            "SELECT id,starts_at,ends_at,category_id FROM slots WHERE professional_id=? AND ends_at>? ORDER BY starts_at",
             [pro.id, timestamp()],
           ),
           req,
@@ -784,6 +846,18 @@ export function marketplaceRoutes(app, db, config, auth) {
         const pro = await ownProfile(tx, req.user),
           start = date(req.body.starts_at, "start"),
           end = date(req.body.ends_at, "end");
+        const categoryId =
+          req.body.category_id == null
+            ? null
+            : integer(req.body.category_id, "service");
+        if (
+          categoryId &&
+          !(await tx.one(
+            "SELECT 1 FROM professional_categories WHERE professional_id=? AND category_id=?",
+            [pro.id, categoryId],
+          ))
+        )
+          reject("Choose a service offered by your company.");
         const minutes = (Date.parse(end) - Date.parse(start)) / 60000;
         if (
           start <= timestamp() ||
@@ -805,8 +879,117 @@ export function marketplaceRoutes(app, db, config, auth) {
           professional_id: pro.id,
           starts_at: start,
           ends_at: end,
+          category_id: categoryId,
         });
-        return { id: row.id, starts_at: start, ends_at: end };
+        return {
+          id: row.id,
+          starts_at: start,
+          ends_at: end,
+          category_id: categoryId,
+        };
+      }),
+    ),
+  );
+  app.patch("/api/slots/:id/", guard, async (req, res) =>
+    res.json(
+      await db.transaction(async (tx) => {
+        const pro = await ownProfile(tx, req.user);
+        const slot = await find(tx, "slots", req.params.id);
+        if (slot.professional_id !== pro.id) reject("Not found.", 404);
+        if (await tx.one("SELECT id FROM bookings WHERE slot_id=?", [slot.id]))
+          reject("This appointment has booking history and cannot be changed.");
+        const start = date(req.body.starts_at ?? slot.starts_at, "start");
+        const end = date(req.body.ends_at ?? slot.ends_at, "end");
+        const categoryId =
+          "category_id" in req.body
+            ? req.body.category_id == null
+              ? null
+              : integer(req.body.category_id, "service")
+            : slot.category_id;
+        const minutes = (Date.parse(end) - Date.parse(start)) / 60000;
+        if (
+          start <= timestamp() ||
+          Date.parse(start) > Date.now() + 90 * 86400000 ||
+          !Number.isInteger(minutes) ||
+          minutes < 30 ||
+          minutes > 480
+        )
+          reject("Choose a future 30–480 minute appointment within 90 days.");
+        if (
+          categoryId &&
+          !(await tx.one(
+            "SELECT 1 FROM professional_categories WHERE professional_id=? AND category_id=?",
+            [pro.id, categoryId],
+          ))
+        )
+          reject("Choose a service offered by your company.");
+        if (
+          (await tx.one(
+            "SELECT id FROM slots WHERE professional_id=? AND id<>? AND starts_at<? AND ends_at>?",
+            [pro.id, slot.id, end, start],
+          )) ||
+          (await bookingConflicts(tx, pro.id, start, end))
+        )
+          reject("This appointment overlaps another reservation.");
+        return tx.update("slots", slot.id, {
+          starts_at: start,
+          ends_at: end,
+          category_id: categoryId,
+        });
+      }),
+    ),
+  );
+  app.post("/api/slots/weekly/", guard, async (req, res) =>
+    res.status(201).json(
+      await db.transaction(async (tx) => {
+        const pro = await ownProfile(tx, req.user);
+        const firstStart = date(req.body.starts_at, "start");
+        const firstEnd = date(req.body.ends_at, "end");
+        const weeks = integer(req.body.weeks, "weeks", 2, 12);
+        const categoryId =
+          req.body.category_id == null
+            ? null
+            : integer(req.body.category_id, "service");
+        const minutes = (Date.parse(firstEnd) - Date.parse(firstStart)) / 60000;
+        if (!Number.isInteger(minutes) || minutes < 30 || minutes > 480)
+          reject("Use an appointment from 30 to 480 minutes.");
+        if (
+          categoryId &&
+          !(await tx.one(
+            "SELECT 1 FROM professional_categories WHERE professional_id=? AND category_id=?",
+            [pro.id, categoryId],
+          ))
+        )
+          reject("Choose a service offered by your company.");
+        const proposed = [];
+        for (let index = 0; index < weeks; index++) {
+          const shift = index * 7 * 86400000;
+          const start = new Date(Date.parse(firstStart) + shift).toISOString();
+          const end = new Date(Date.parse(firstEnd) + shift).toISOString();
+          if (
+            start <= timestamp() ||
+            Date.parse(start) > Date.now() + 90 * 86400000
+          )
+            reject("All weekly appointments must be within the next 90 days.");
+          if (
+            (await tx.one(
+              "SELECT id FROM slots WHERE professional_id=? AND starts_at<? AND ends_at>?",
+              [pro.id, end, start],
+            )) ||
+            (await bookingConflicts(tx, pro.id, start, end))
+          )
+            reject(`Week ${index + 1} overlaps another appointment.`);
+          proposed.push({
+            professional_id: pro.id,
+            starts_at: start,
+            ends_at: end,
+            category_id: categoryId,
+          });
+        }
+        const created = [];
+        for (const slot of proposed)
+          created.push(await tx.insert("slots", slot));
+        return { count: created.length, results: created };
       }),
     ),
   );

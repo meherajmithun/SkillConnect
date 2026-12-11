@@ -166,6 +166,25 @@ void main() {
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('Discovery filters and profile card fit a 320 px phone', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final api = testApi()
+      ..ready = true
+      ..user = customerUser;
+    await tester.pumpWidget(SkillConnectApp(api: api));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Find professionals'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('Rahim Electrical Works'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('A saved customer session opens discovery directly', (
     tester,
   ) async {
@@ -289,7 +308,7 @@ void main() {
     await enterCustomerApp(tester);
     final context = tester.element(find.byType(Scaffold).first);
     expect(Theme.of(context).brightness, Brightness.dark);
-    expect(Theme.of(context).scaffoldBackgroundColor, const Color(0xFF0C1722));
+    expect(Theme.of(context).scaffoldBackgroundColor, darkCanvas);
     expect(tester.takeException(), isNull);
   });
   testWidgets('Appearance menu switches to dark mode and saves it', (

@@ -275,9 +275,10 @@ export function authentication(db, config) {
         if (result.role === "professional")
           await tx.insert("professionals", {
             user_id: result.id,
-            business_name:
-              [result.first_name, result.last_name].join(" ").trim() ||
-              username,
+            business_name: b.business_name
+              ? text(b.business_name, "business name", 120)
+              : [result.first_name, result.last_name].join(" ").trim() ||
+                username,
             created_at: timestamp(),
           });
         return publicUser(result);

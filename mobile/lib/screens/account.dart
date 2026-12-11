@@ -37,6 +37,7 @@ class _AuthScreenState extends State<AuthScreen> {
   final confirmPassword = TextEditingController();
   final email = TextEditingController();
   final name = TextEditingController();
+  final businessName = TextEditingController();
   final phone = TextEditingController();
   bool register = false;
   bool hide = true;
@@ -88,7 +89,15 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   void dispose() {
-    for (final c in [username, password, confirmPassword, email, name, phone]) {
+    for (final c in [
+      username,
+      password,
+      confirmPassword,
+      email,
+      name,
+      businessName,
+      phone,
+    ]) {
       c.dispose();
     }
     super.dispose();
@@ -204,6 +213,18 @@ class _AuthScreenState extends State<AuthScreen> {
                     validator: requiredText,
                   ),
                   const Gap(),
+                  if (role == 'professional') ...[
+                    TextFormField(
+                      controller: businessName,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'Company or business name',
+                        helperText: 'Customers will see this name in search.',
+                      ),
+                      validator: requiredText,
+                    ),
+                    const Gap(),
+                  ],
                   TextFormField(
                     controller: email,
                     keyboardType: TextInputType.emailAddress,
@@ -320,6 +341,8 @@ class _AuthScreenState extends State<AuthScreen> {
                           'last_name': parts.skip(1).join(' '),
                           'phone': phone.text.trim(),
                           'role': role,
+                          if (role == 'professional')
+                            'business_name': businessName.text.trim(),
                         });
                       }
                       await widget.api.login(
@@ -515,6 +538,84 @@ class DemoAccountSwitch extends StatelessWidget {
   );
 }
 
+class SavedAccountSwitch extends StatelessWidget {
+  final Api api;
+  const SavedAccountSwitch({super.key, required this.api});
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: const Icon(Icons.switch_account_outlined),
+    title: const Text('Switch saved account'),
+    subtitle: const Text('Choose a customer or company saved on this phone.'),
+    trailing: const Icon(Icons.chevron_right),
+    onTap: () async {
+      final accounts = (await api.savedLogins.load())
+          .where((account) => account.userId != api.user?['id'])
+          .toList();
+      if (!context.mounted) return;
+      if (accounts.isEmpty) {
+        showMessage(
+          context,
+          'No other account is saved. Sign in and choose Save email and password to add one.',
+        );
+        return;
+      }
+      final chosen = await showModalBottomSheet<SavedLogin>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        builder: (sheetContext) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.sizeOf(sheetContext).height * .68,
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              children: [
+                Text(
+                  'Switch account',
+                  style: Theme.of(sheetContext).textTheme.titleLarge,
+                ),
+                const Gap(8),
+                const Text('Only accounts saved on this phone appear here.'),
+                for (final role in ['customer', 'professional']) ...[
+                  SectionTitle(
+                    role == 'customer' ? 'Customers' : 'Service providers',
+                  ),
+                  for (final account in accounts.where(
+                    (item) => item.role == role,
+                  ))
+                    Card(
+                      child: ListTile(
+                        leading: Icon(
+                          role == 'customer'
+                              ? Icons.person_outline
+                              : Icons.storefront_outlined,
+                        ),
+                        title: Text(account.username),
+                        subtitle: Text(account.email),
+                        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                        onTap: () => Navigator.pop(sheetContext, account),
+                      ),
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+      if (chosen == null || !context.mounted) return;
+      try {
+        await api.switchToSaved(chosen);
+        if (context.mounted) {
+          showMessage(context, 'Signed in as ${chosen.username}.');
+        }
+      } catch (error) {
+        if (context.mounted) showMessage(context, '$error');
+      }
+    },
+  );
+}
+
 class AccountScreen extends StatelessWidget {
   final Api api;
   const AccountScreen({super.key, required this.api});
@@ -589,6 +690,7 @@ class AccountScreen extends StatelessWidget {
           ),
         ),
         const Gap(),
+        if (!api.demoMode) ...[SavedAccountSwitch(api: api), const Gap()],
         ListTile(
           leading: Icon(
             api.user!['email_verified'] == true
@@ -807,7 +909,9 @@ class NotificationsScreen extends StatelessWidget {
                   row['read'] == true
                       ? Icons.notifications_none
                       : Icons.notifications_active_outlined,
-                  color: row['read'] == true ? Colors.grey : blue,
+                  color: row['read'] == true
+                      ? Theme.of(context).colorScheme.onSurfaceVariant
+                      : Theme.of(context).colorScheme.primary,
                 ),
                 title: Text('${row['message']}'),
                 subtitle: Text(dateLabel(row['created_at'])),
@@ -837,7 +941,7 @@ class StatsGrid extends StatelessWidget {
               color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: dark ? const Color(0xFF1E2F48) : const Color(0xFFE2E8F0),
+                color: Theme.of(context).colorScheme.outlineVariant,
               ),
               boxShadow: [
                 if (!dark)
@@ -877,8 +981,8 @@ class StatsGrid extends StatelessWidget {
                       },
                       size: 20,
                       color: e.key == 'rating'
-                          ? const Color(0xFFF59E0B)
-                          : (dark ? const Color(0xFFADC6FF) : blue),
+                          ? (dark ? const Color(0xFFF5C36B) : amber)
+                          : Theme.of(context).colorScheme.primary,
                     ),
                   ],
                 ),

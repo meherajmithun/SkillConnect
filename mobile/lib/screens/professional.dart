@@ -6,6 +6,7 @@ import '../ui.dart';
 import 'account.dart';
 import 'discover.dart';
 import 'calendar.dart';
+import 'service_details.dart';
 
 import 'package:url_launcher/url_launcher.dart';
 
@@ -18,31 +19,31 @@ class BusinessScreen extends StatelessWidget {
       api.get('profile/'),
       api.get('analytics/'),
       api.get('commission/'),
+      api.get('slots/', query: {'page': 1}),
     ]),
     builder: (data, reload) {
       final p = data[0] as Json;
       final commission = data[2] as Json;
       final commissionLocked = commission['locked'] == true;
+      final hasBalance = (num.tryParse('${commission['balance']}') ?? 0) > 0;
       return PageBody(
         width: 800,
         children: [
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(26),
+            padding: EdgeInsets.all(
+              MediaQuery.sizeOf(context).width < 400 ? 20 : 26,
+            ),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF065F56),
-                  Color(0xFF0A786E),
-                  Color(0xFF139A8E),
-                ],
+                colors: [Color(0xFF0B504C), Color(0xFF086B64), teal],
               ),
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF065F56).withValues(alpha: .28),
+                  color: teal.withValues(alpha: .24),
                   blurRadius: 20,
                   offset: const Offset(0, 8),
                 ),
@@ -51,7 +52,7 @@ class BusinessScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Tag('YOUR LOCAL BUSINESS', color: Color(0xFFB4DECE)),
+                const Tag('YOUR LOCAL BUSINESS', color: mint),
                 const Gap(),
                 Text(
                   p['business_name'],
@@ -72,24 +73,68 @@ class BusinessScreen extends StatelessWidget {
             ),
           ),
           const Gap(20),
+          _BusinessSetupCard(
+            api: api,
+            profile: p,
+            hasSlots:
+                data[3] is Map &&
+                (data[3]['results'] as List?)?.isNotEmpty == true,
+            onUpdated: reload,
+          ),
+          const Gap(20),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SectionTitle('Commission settlement'),
-                  const Gap(8),
-                  Text('Outstanding balance: ${money(commission['balance'])}'),
-                  Text('Commission rate: ${commission['rate_percent']}%'),
-                  Text(
-                    'Daily payment deadline: ${commission['daily_deadline']} (${commission['timezone']})',
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      Text(
+                        'Commission settlement',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      Tag(
+                        commissionLocked
+                            ? 'Action needed'
+                            : hasBalance
+                            ? 'Payment due'
+                            : 'Up to date',
+                        color: commissionLocked
+                            ? coral
+                            : hasBalance
+                            ? blue
+                            : teal,
+                      ),
+                    ],
                   ),
-                  if (commission['due_at'] != null)
-                    Text(
-                      'Next payment deadline: ${dateLabel(commission['due_at'])}',
-                    ),
+                  const Gap(18),
+                  Text(
+                    'Outstanding balance',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const Gap(3),
+                  Text(
+                    money(commission['balance']),
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                  const Gap(16),
+                  const Divider(),
                   const Gap(8),
+                  Text('Commission rate · ${commission['rate_percent']}%'),
+                  const Gap(5),
+                  Text(
+                    'Daily deadline · ${commission['daily_deadline']} (${commission['timezone']})',
+                  ),
+                  if (commission['due_at'] != null) ...[
+                    const Gap(5),
+                    Text('Next payment · ${dateLabel(commission['due_at'])}'),
+                  ],
+                  const Gap(16),
                   Text(
                     api.demoMode
                         ? 'This is an offline demonstration. No commission is collected.'
@@ -139,6 +184,20 @@ class BusinessScreen extends StatelessWidget {
                     context,
                     MaterialPageRoute(
                       builder: (_) => EditProfileScreen(api: api, profile: p),
+                    ),
+                  );
+                  reload();
+                },
+              ),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.tune_rounded),
+                label: const Text('Service prices and details'),
+                onPressed: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          ServiceDetailsScreen(api: api, profile: p),
                     ),
                   );
                   reload();
@@ -227,23 +286,34 @@ class BusinessScreen extends StatelessWidget {
             ),
           ),
           const Gap(20),
-          Row(
-            children: [
-              const Expanded(child: SectionTitle('Your portfolio')),
-              TextButton.icon(
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final action = TextButton.icon(
                 icon: const Icon(Icons.add),
                 label: const Text('Add project'),
                 onPressed: () async {
                   await Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => AddPortfolioScreen(api: api),
+                      builder: (_) => AddPortfolioScreen(api: api, profile: p),
                     ),
                   );
                   reload();
                 },
-              ),
-            ],
+              );
+              if (constraints.maxWidth < 420) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [const SectionTitle('Your portfolio'), action],
+                );
+              }
+              return Row(
+                children: [
+                  const Expanded(child: SectionTitle('Your portfolio')),
+                  action,
+                ],
+              );
+            },
           ),
           if ((p['portfolio'] as List).isEmpty)
             const EmptyState(
@@ -262,6 +332,7 @@ class BusinessScreen extends StatelessWidget {
                     MaterialPageRoute(
                       builder: (_) => AddPortfolioScreen(
                         api: api,
+                        profile: p,
                         project: Map<String, dynamic>.from(work),
                       ),
                     ),
@@ -315,6 +386,142 @@ class BusinessScreen extends StatelessWidget {
       );
     },
   );
+}
+
+class _BusinessSetupCard extends StatelessWidget {
+  final Api api;
+  final Json profile;
+  final bool hasSlots;
+  final VoidCallback onUpdated;
+  const _BusinessSetupCard({
+    required this.api,
+    required this.profile,
+    required this.hasSlots,
+    required this.onUpdated,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final categories = profile['categories'] as List;
+    final areas = profile['areas'] as List;
+    final portfolio = profile['portfolio'] as List;
+    final steps = <(String, String, IconData, bool, Widget)>[
+      (
+        'Company details',
+        'Name, introduction and skills',
+        Icons.storefront_outlined,
+        '${profile['business_name']}'.trim().isNotEmpty &&
+            '${profile['bio']}'.trim().isNotEmpty,
+        EditProfileScreen(api: api, profile: profile),
+      ),
+      (
+        'Services and areas',
+        'Choose everything you offer',
+        Icons.grid_view_rounded,
+        categories.isNotEmpty && areas.isNotEmpty,
+        EditProfileScreen(api: api, profile: profile),
+      ),
+      (
+        'Service prices',
+        'Price and description for each service',
+        Icons.sell_outlined,
+        categories.isNotEmpty &&
+            categories.every(
+              (item) => '${item['description'] ?? ''}'.trim().isNotEmpty,
+            ),
+        ServiceDetailsScreen(api: api, profile: profile),
+      ),
+      (
+        'Proof of work',
+        'Add a portfolio project',
+        Icons.photo_library_outlined,
+        portfolio.isNotEmpty,
+        AddPortfolioScreen(api: api, profile: profile),
+      ),
+      (
+        'Available times',
+        'Publish an appointment customers can choose',
+        Icons.event_available_outlined,
+        profile['available'] == true && hasSlots,
+        ManageCalendarScreen(api: api),
+      ),
+    ];
+    final finished = steps.where((step) => step.$4).length;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: ocean,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'COMPANY SETUP',
+            style: TextStyle(
+              color: mint,
+              fontSize: 12,
+              letterSpacing: 1.6,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const Gap(6),
+          Text(
+            finished == steps.length
+                ? 'Your company is ready to be discovered.'
+                : 'Finish your company profile',
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(color: Colors.white),
+          ),
+          const Gap(8),
+          Text(
+            '$finished of ${steps.length} steps complete',
+            style: const TextStyle(color: mint),
+          ),
+          const Gap(12),
+          LinearProgressIndicator(
+            value: finished / steps.length,
+            color: aqua,
+            backgroundColor: Colors.white24,
+            minHeight: 5,
+            borderRadius: BorderRadius.circular(4),
+          ),
+          const Gap(12),
+          for (final step in steps)
+            Material(
+              color: Colors.transparent,
+              child: ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(step.$3, color: step.$4 ? aqua : Colors.white),
+                title: Text(
+                  step.$1,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Text(
+                  step.$2,
+                  style: const TextStyle(color: darkMuted),
+                ),
+                trailing: Icon(
+                  step.$4 ? Icons.check_circle_rounded : Icons.chevron_right,
+                  color: step.$4 ? aqua : Colors.white,
+                ),
+                onTap: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => step.$5),
+                  );
+                  onUpdated();
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class EditProfileScreen extends StatefulWidget {
@@ -452,7 +659,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       decimal: true,
                     ),
                     decoration: const InputDecoration(
-                      labelText: 'Starting price (BDT)',
+                      labelText: 'Default starting price (BDT)',
+                      helperText:
+                          'Set separate prices in Service prices and details.',
                     ),
                     validator: (v) =>
                         num.tryParse(v ?? '') != null &&
@@ -602,7 +811,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 class AddPortfolioScreen extends StatefulWidget {
   final Api api;
   final Json? project;
-  const AddPortfolioScreen({super.key, required this.api, this.project});
+  final Json? profile;
+  const AddPortfolioScreen({
+    super.key,
+    required this.api,
+    this.project,
+    this.profile,
+  });
   @override
   State<AddPortfolioScreen> createState() => _AddPortfolioScreenState();
 }
@@ -610,11 +825,13 @@ class AddPortfolioScreen extends StatefulWidget {
 class _AddPortfolioScreenState extends State<AddPortfolioScreen> {
   final title = TextEditingController();
   final description = TextEditingController();
+  int? categoryId;
   @override
   void initState() {
     super.initState();
     title.text = widget.project?['title'] ?? '';
     description.text = widget.project?['description'] ?? '';
+    categoryId = widget.project?['category_id'] as int?;
   }
 
   final form = GlobalKey<FormState>();
@@ -664,6 +881,31 @@ class _AddPortfolioScreenState extends State<AddPortfolioScreen> {
                 validator: requiredText,
               ),
               const Gap(),
+              if ((widget.profile?['categories'] as List?)?.isNotEmpty ==
+                      true &&
+                  (widget.profile!['categories'] as List)
+                          .first['duration_minutes'] !=
+                      null) ...[
+                DropdownButtonFormField<int?>(
+                  initialValue: categoryId,
+                  decoration: const InputDecoration(
+                    labelText: 'Related service',
+                  ),
+                  items: [
+                    const DropdownMenuItem<int?>(
+                      value: null,
+                      child: Text('General company work'),
+                    ),
+                    for (final service in widget.profile!['categories'])
+                      DropdownMenuItem<int?>(
+                        value: service['id'],
+                        child: Text(service['name']),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() => categoryId = value),
+                ),
+                const Gap(),
+              ],
               OutlinedButton.icon(
                 icon: const Icon(Icons.add_photo_alternate_outlined),
                 label: Text(image == null ? 'Choose a photo' : image!.name),
@@ -708,6 +950,13 @@ class _AddPortfolioScreenState extends State<AddPortfolioScreen> {
                     {
                       'title': title.text.trim(),
                       'description': description.text.trim(),
+                      if ((widget.profile?['categories'] as List?)
+                                  ?.isNotEmpty ==
+                              true &&
+                          (widget.profile!['categories'] as List)
+                                  .first['duration_minutes'] !=
+                              null)
+                        'category_id': categoryId?.toString() ?? '',
                     },
                     bytes: await image?.readAsBytes(),
                     filename: image?.name,

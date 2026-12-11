@@ -60,7 +60,7 @@ class SavedLogins {
 
   Future<void> save(SavedLogin account) async {
     final others = (await load()).where((a) => a.userId != account.userId);
-    await _write([account, ...others.take(7)]);
+    await _write([account, ...others.take(19)]);
   }
 
   Future<void> forget(int userId) async =>

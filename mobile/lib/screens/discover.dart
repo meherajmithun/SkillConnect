@@ -101,16 +101,12 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF0C192C),
-                  Color(0xFF132A4B),
-                  Color(0xFF1A3963),
-                ],
+                colors: [night, ocean, Color(0xFF1D4961)],
               ),
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF0C192C).withValues(alpha: .28),
+                  color: night.withValues(alpha: .24),
                   blurRadius: 20,
                   offset: const Offset(0, 8),
                 ),
@@ -123,10 +119,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Tag(
-                          'LOCAL PEOPLE. SKILLED HANDS.',
-                          color: Color(0xFF92D9F7),
-                        ),
+                        const Tag('LOCAL PEOPLE. SKILLED HANDS.', color: aqua),
                         const Gap(18),
                         Text(
                           'A little help.\nRight around here.',
@@ -161,13 +154,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                           _ConnectionTile(
                             icon: Icons.handshake_outlined,
                             label: 'Connect locally',
-                            color: const Color(0xFF92D9F7),
+                            color: aqua,
                           ),
                           const Icon(Icons.more_vert, color: Color(0xFF6885A5)),
                           _ConnectionTile(
                             icon: Icons.code_rounded,
                             label: 'Build it',
-                            color: const Color(0xFFB4DECE),
+                            color: mint,
                           ),
                         ],
                       ),
@@ -186,19 +179,19 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     Icons.verified_user_outlined,
                     'Verified Experts',
                     'Screened local pros',
-                    const Color(0xFF38BDF8),
+                    blue,
                   ),
                   (
                     Icons.receipt_long_outlined,
                     'Upfront Pricing',
                     'Transparent estimates',
-                    const Color(0xFF34D399),
+                    teal,
                   ),
                   (
                     Icons.chat_bubble_outline_rounded,
                     'Direct Chat',
                     'Message securely',
-                    const Color(0xFFF59E0B),
+                    amber,
                   ),
                 ])
                   Padding(
@@ -341,100 +334,120 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             },
           ),
           const Gap(12),
-          Wrap(
-            spacing: 12,
-            runSpacing: 10,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              SizedBox(
-                width: 175,
-                child: DropdownButtonFormField<String>(
-                  isExpanded: true,
-                  initialValue: sort,
-                  decoration: const InputDecoration(labelText: 'Sort by'),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'recommended',
-                      child: Text('Recommended'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'rating',
-                      child: Text('Highest rated'),
-                    ),
-                    DropdownMenuItem(value: 'distance', child: Text('Nearest')),
-                  ],
-                  onChanged: !connected
+          LayoutBuilder(
+            builder: (context, constraints) => Wrap(
+              spacing: 12,
+              runSpacing: 10,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SizedBox(
+                  width: constraints.maxWidth < 560
+                      ? constraints.maxWidth
+                      : 175,
+                  child: DropdownButtonFormField<String>(
+                    isExpanded: true,
+                    initialValue: sort,
+                    decoration: const InputDecoration(labelText: 'Sort by'),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'recommended',
+                        child: Text('Recommended'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'rating',
+                        child: Text('Highest rated'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'distance',
+                        child: Text('Nearest'),
+                      ),
+                    ],
+                    onChanged: !connected
+                        ? null
+                        : (v) {
+                            sort = v!;
+                            refresh();
+                          },
+                  ),
+                ),
+                SizedBox(
+                  width: constraints.maxWidth < 560
+                      ? constraints.maxWidth
+                      : 140,
+                  child: DropdownButtonFormField<double>(
+                    isExpanded: true,
+                    initialValue: rating,
+                    decoration: const InputDecoration(labelText: 'Rating'),
+                    items: const [
+                      DropdownMenuItem(value: 0, child: Text('Any rating')),
+                      DropdownMenuItem(value: 4, child: Text('4+ stars')),
+                      DropdownMenuItem(value: 4.5, child: Text('4.5+ stars')),
+                    ],
+                    onChanged: !connected
+                        ? null
+                        : (v) {
+                            rating = v!;
+                            refresh();
+                          },
+                  ),
+                ),
+                SizedBox(
+                  width: constraints.maxWidth < 560
+                      ? constraints.maxWidth
+                      : 160,
+                  child: DropdownButtonFormField<double>(
+                    isExpanded: true,
+                    key: ValueKey(distance),
+                    initialValue: distance,
+                    decoration: const InputDecoration(labelText: 'Distance'),
+                    items: const [
+                      DropdownMenuItem<double>(
+                        value: null,
+                        child: Text('Any distance'),
+                      ),
+                      DropdownMenuItem(value: 5, child: Text('Within 5 km')),
+                      DropdownMenuItem(value: 10, child: Text('Within 10 km')),
+                      DropdownMenuItem(value: 20, child: Text('Within 20 km')),
+                    ],
+                    onChanged: !connected || area == null
+                        ? null
+                        : (v) {
+                            distance = v;
+                            refresh();
+                          },
+                  ),
+                ),
+                FilterChip(
+                  label: const Text('Available now'),
+                  selected: available,
+                  onSelected: !connected
                       ? null
                       : (v) {
-                          sort = v!;
+                          available = v;
                           refresh();
                         },
                 ),
-              ),
-              SizedBox(
-                width: 140,
-                child: DropdownButtonFormField<double>(
-                  isExpanded: true,
-                  initialValue: rating,
-                  decoration: const InputDecoration(labelText: 'Rating'),
-                  items: const [
-                    DropdownMenuItem(value: 0, child: Text('Any rating')),
-                    DropdownMenuItem(value: 4, child: Text('4+ stars')),
-                    DropdownMenuItem(value: 4.5, child: Text('4.5+ stars')),
-                  ],
-                  onChanged: !connected
+                IconButton(
+                  tooltip: map ? 'Show list' : 'Show map',
+                  onPressed: !connected
                       ? null
-                      : (v) {
-                          rating = v!;
-                          refresh();
-                        },
+                      : () => setState(() => map = !map),
+                  icon: Icon(
+                    map ? Icons.view_list_outlined : Icons.map_outlined,
+                  ),
                 ),
-              ),
-              SizedBox(
-                width: 160,
-                child: DropdownButtonFormField<double>(
-                  isExpanded: true,
-                  key: ValueKey(distance),
-                  initialValue: distance,
-                  decoration: const InputDecoration(labelText: 'Distance'),
-                  items: const [
-                    DropdownMenuItem<double>(
-                      value: null,
-                      child: Text('Any distance'),
-                    ),
-                    DropdownMenuItem(value: 5, child: Text('Within 5 km')),
-                    DropdownMenuItem(value: 10, child: Text('Within 10 km')),
-                    DropdownMenuItem(value: 20, child: Text('Within 20 km')),
-                  ],
-                  onChanged: !connected || area == null
-                      ? null
-                      : (v) {
-                          distance = v;
-                          refresh();
-                        },
+                SizedBox(
+                  width: constraints.maxWidth < 560
+                      ? constraints.maxWidth
+                      : null,
+                  child: FilledButton.icon(
+                    onPressed: connected ? refresh : null,
+                    icon: const Icon(Icons.search),
+                    label: const Text('Find professionals'),
+                  ),
                 ),
-              ),
-              FilterChip(
-                label: const Text('Available now'),
-                selected: available,
-                onSelected: !connected
-                    ? null
-                    : (v) {
-                        available = v;
-                        refresh();
-                      },
-              ),
-              IconButton(
-                tooltip: map ? 'Show list' : 'Show map',
-                onPressed: !connected ? null : () => setState(() => map = !map),
-                icon: Icon(map ? Icons.view_list_outlined : Icons.map_outlined),
-              ),
-              FilledButton.icon(
-                onPressed: connected ? refresh : null,
-                icon: const Icon(Icons.search),
-                label: const Text('Find professionals'),
-              ),
-            ],
+              ],
+            ),
           ),
           if (area != null)
             Padding(
@@ -455,11 +468,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 color: blue.withValues(alpha: .07),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Row(
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  Expanded(
-                    child: Text('${compare.length} of 3 profiles selected'),
-                  ),
+                  Text('${compare.length} of 3 profiles selected'),
                   TextButton(
                     onPressed: () => setState(compare.clear),
                     child: const Text('Clear'),
@@ -612,14 +627,20 @@ class _FeatureBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final accent = dark
+        ? switch (accentColor) {
+            blue => sky,
+            teal => aqua,
+            amber => const Color(0xFFF5C36B),
+            _ => accentColor,
+          }
+        : accentColor;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: Theme.of(context).cardTheme.color,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: dark ? const Color(0xFF1E2F48) : const Color(0xFFE2E8F0),
-        ),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -627,10 +648,10 @@ class _FeatureBadge extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: accentColor.withValues(alpha: dark ? .16 : .1),
+              color: accent.withValues(alpha: dark ? .16 : .1),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, color: accentColor, size: 20),
+            child: Icon(icon, color: accent, size: 20),
           ),
           const SizedBox(width: 10),
           Column(
@@ -810,16 +831,12 @@ class ProfileScreen extends StatelessWidget {
                 gradient: const LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFF0C192C),
-                    Color(0xFF132A4B),
-                    Color(0xFF1A3963),
-                  ],
+                  colors: [night, ocean, Color(0xFF1D4961)],
                 ),
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF0C192C).withValues(alpha: .24),
+                    color: night.withValues(alpha: .24),
                     blurRadius: 18,
                     offset: const Offset(0, 6),
                   ),
@@ -833,16 +850,14 @@ class ProfileScreen extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: .1),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: const Color(0xFF92D9F7).withValues(alpha: .3),
-                      ),
+                      border: Border.all(color: aqua.withValues(alpha: .3)),
                     ),
                     child: Icon(
                       serviceIcon(
                         categories.isEmpty ? null : categories.first['icon'],
                       ),
                       size: 38,
-                      color: const Color(0xFF92D9F7),
+                      color: aqua,
                     ),
                   ),
                   const Gap(16),
@@ -867,14 +882,25 @@ class ProfileScreen extends StatelessWidget {
                       if (p['verified'] == true)
                         const Tag(
                           'Verified professional',
-                          color: Color(0xFFB4DECE),
+                          color: mint,
                           icon: Icons.verified,
                         ),
                       Tag(
                         p['available'] == true
                             ? 'Available for requests'
                             : 'Currently unavailable',
-                        color: const Color(0xFF92D9F7),
+                        color: aqua,
+                      ),
+                      if ((p['completed_jobs'] as num?) != null)
+                        Tag(
+                          '${p['completed_jobs']} completed jobs',
+                          color: mint,
+                          icon: Icons.task_alt_rounded,
+                        ),
+                      Tag(
+                        '${p['review_count']} customer reviews',
+                        color: mint,
+                        icon: Icons.star_outline_rounded,
                       ),
                     ],
                   ),
@@ -967,11 +993,51 @@ class ProfileScreen extends StatelessWidget {
             const Gap(24),
             const SectionTitle('About this business'),
             Text(p['bio']),
-            const Gap(),
-            Text(
-              'Starting at ${money(p['starting_price'])}',
-              style: Theme.of(context).textTheme.titleMedium,
+            const SectionTitle(
+              'Services and starting prices',
+              subtitle: 'Choose a service to request a booking or quote.',
             ),
+            for (final service in categories)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(serviceIcon(service['icon']), color: teal),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              service['name'],
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const Gap(8),
+                      Text(
+                        'From ${money(service['starting_price'] ?? p['starting_price'])}',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      if ('${service['description'] ?? ''}'
+                          .trim()
+                          .isNotEmpty) ...[
+                        const Gap(8),
+                        Text(service['description']),
+                      ],
+                      if (service['duration_minutes'] != null) ...[
+                        const Gap(6),
+                        Text(
+                          'Typical appointment: ${service['duration_minutes']} minutes',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
             const Text(
               'The final price depends on the work. Request a quote for an estimate.',
             ),
@@ -1020,6 +1086,18 @@ class ProfileScreen extends StatelessWidget {
                         work['title'],
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
+                      if (work['category_id'] != null) ...[
+                        const Gap(4),
+                        Text(
+                          categories
+                                  .where(
+                                    (item) => item['id'] == work['category_id'],
+                                  )
+                                  .firstOrNull?['name'] ??
+                              'Company project',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
                       const Gap(6),
                       Text(work['description']),
                     ],

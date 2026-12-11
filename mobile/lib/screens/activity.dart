@@ -98,9 +98,39 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
                         child: Text(c['name']),
                       ),
                   ],
-                  onChanged: widget.quote != null ? null : (v) => category = v,
+                  onChanged: widget.quote != null
+                      ? null
+                      : (v) => setState(() {
+                          category = v;
+                          appointment = null;
+                          scheduled = null;
+                        }),
                   validator: (v) => v == null ? 'Choose a service.' : null,
                 ),
+                if (category != null) ...[
+                  const Gap(8),
+                  Builder(
+                    builder: (context) {
+                      final service = (widget.profile['categories'] as List)
+                          .where((item) => item['id'] == category)
+                          .firstOrNull;
+                      if (service == null) return const SizedBox.shrink();
+                      final description = '${service['description'] ?? ''}'
+                          .trim();
+                      return Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          [
+                            'From ${money(service['starting_price'] ?? widget.profile['starting_price'])}'
+                                '${service['duration_minutes'] == null ? '' : ' · About ${service['duration_minutes']} minutes'}',
+                            if (description.isNotEmpty) description,
+                          ].join('\n'),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      );
+                    },
+                  ),
+                ],
                 const Gap(),
                 DropdownButtonFormField<int>(
                   initialValue: area,
@@ -140,6 +170,7 @@ class _ServiceRequestScreenState extends State<ServiceRequestScreen> {
                           context,
                           widget.api,
                           widget.profile['id'],
+                          category: category,
                         );
                         if (value != null && mounted) {
                           setState(() {
@@ -261,26 +292,29 @@ class _ActivityScreenState extends State<ActivityScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.all(16),
-          child: SegmentedButton<int>(
-            segments: const [
-              ButtonSegment(
-                value: 0,
-                label: Text('Bookings'),
-                icon: Icon(Icons.event_note_outlined),
-              ),
-              ButtonSegment(
-                value: 1,
-                label: Text('Quotes'),
-                icon: Icon(Icons.request_quote_outlined),
-              ),
-              ButtonSegment(
-                value: 2,
-                label: Text('Reports'),
-                icon: Icon(Icons.flag_outlined),
-              ),
-            ],
-            selected: {tab},
-            onSelectionChanged: (v) => setState(() => tab = v.first),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SegmentedButton<int>(
+              segments: const [
+                ButtonSegment(
+                  value: 0,
+                  label: Text('Bookings'),
+                  icon: Icon(Icons.event_note_outlined),
+                ),
+                ButtonSegment(
+                  value: 1,
+                  label: Text('Quotes'),
+                  icon: Icon(Icons.request_quote_outlined),
+                ),
+                ButtonSegment(
+                  value: 2,
+                  label: Text('Reports'),
+                  icon: Icon(Icons.flag_outlined),
+                ),
+              ],
+              selected: {tab},
+              onSelectionChanged: (v) => setState(() => tab = v.first),
+            ),
           ),
         ),
         Expanded(
@@ -423,6 +457,68 @@ class _ActivityListState extends State<ActivityList> {
   }
 }
 
+class _BookingProgress extends StatelessWidget {
+  final String status;
+  const _BookingProgress({required this.status});
+
+  @override
+  Widget build(BuildContext context) {
+    final current = switch (status) {
+      'completed' => 3,
+      'accepted' => 2,
+      _ => 1,
+    };
+    final labels = ['Requested', 'Accepted', 'Completed'];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            for (var index = 0; index < labels.length; index++) ...[
+              if (index > 0)
+                Expanded(
+                  child: Container(
+                    height: 2,
+                    color: current > index
+                        ? teal
+                        : Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                ),
+              Column(
+                children: [
+                  Icon(
+                    index < current
+                        ? Icons.check_circle_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    color: index < current
+                        ? teal
+                        : Theme.of(context).colorScheme.outline,
+                    size: 22,
+                  ),
+                  const Gap(4),
+                  Text(
+                    labels[index],
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+        if (status == 'rejected' || status == 'cancelled') ...[
+          const Gap(8),
+          Text(
+            status == 'rejected'
+                ? 'The company declined this request.'
+                : 'This booking was cancelled.',
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 class BookingCard extends StatelessWidget {
   final Api api;
   final Json booking;
@@ -439,6 +535,7 @@ class BookingCard extends StatelessWidget {
       try {
         final availability = await api.get(
           'professionals/${booking['professional']}/availability/',
+          query: {'category': booking['category']},
         ) as Json;
         final slots = (availability['slots'] as List).cast<Json>();
         if (slots.isEmpty) {
@@ -603,6 +700,8 @@ class BookingCard extends StatelessWidget {
             Text(
               '${dateLabel(b['scheduled_at'])} · ${b['duration_minutes'] ?? 60} minutes',
             ),
+            const Gap(12),
+            _BookingProgress(status: '$state'),
             if (b['agreed_price'] != null) ...[
               Text('Agreed price: ${money(b['agreed_price'])}'),
               Text(b['agreed_terms']),

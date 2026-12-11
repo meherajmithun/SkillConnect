@@ -9,6 +9,7 @@ import 'package:mobile/api.dart';
 import 'package:mobile/main.dart';
 import 'package:mobile/screens/activity.dart';
 import 'package:mobile/screens/professional.dart';
+import 'package:mobile/screens/service_details.dart';
 
 import 'widget_test.dart' show profile;
 
@@ -99,6 +100,56 @@ void main() {
     expect(submitted?['area_ids'], containsAll([1, 2]));
     expect(submitted?['category_ids'], [1]);
     expect(submitted?['business_name'], profile['business_name']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('company can save separate prices for two services on a phone', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 950);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final company = {
+      ...profile,
+      'categories': [
+        {
+          'id': 1,
+          'name': 'Electrician',
+          'icon': 'bolt',
+          'starting_price': '500.00',
+          'description': 'Lighting and switchboard repairs',
+          'duration_minutes': 60,
+        },
+        {
+          'id': 2,
+          'name': 'AC Technician',
+          'icon': 'ac_unit',
+          'starting_price': '700.00',
+          'description': 'Split AC service',
+          'duration_minutes': 90,
+        },
+      ],
+    };
+    Json? submitted;
+    final api = Api(
+      client: MockClient((request) async {
+        submitted = jsonDecode(request.body);
+        return http.Response(jsonEncode(company), 200);
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ServiceDetailsScreen(api: api, profile: company),
+      ),
+    );
+    expect(find.text('Electrician'), findsOneWidget);
+    await tester.ensureVisible(find.text('Save service details'));
+    await tester.tap(find.text('Save service details'));
+    await tester.pumpAndSettle();
+    expect((submitted?['services'] as List).length, 2);
+    expect(submitted?['services'][0]['starting_price'], '500.00');
+    expect(submitted?['services'][1]['starting_price'], '700.00');
     expect(tester.takeException(), isNull);
   });
 

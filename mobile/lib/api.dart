@@ -323,6 +323,18 @@ class Api extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> switchToSaved(SavedLogin account) async {
+    final previousRefresh = _refresh;
+    await login(account.identity, account.password);
+    if (!demoMode && previousRefresh != null) {
+      try {
+        await post('auth/logout/', {'refresh': previousRefresh});
+      } catch (_) {
+        // The previous session expires even if revocation cannot reach the server.
+      }
+    }
+  }
+
   Future<void> saveTokens() async {
     await storage.write(key: 'access', value: _access);
     await storage.write(key: 'refresh', value: _refresh);

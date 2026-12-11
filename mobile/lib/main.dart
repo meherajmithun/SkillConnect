@@ -47,7 +47,7 @@ class _SkillConnectAppState extends State<SkillConnectApp> {
           : Column(
               children: [
                 Material(
-                  color: const Color(0xFF142436),
+                  color: ocean,
                   child: SafeArea(
                     bottom: false,
                     child: Padding(
@@ -57,11 +57,7 @@ class _SkillConnectAppState extends State<SkillConnectApp> {
                       ),
                       child: Row(
                         children: const [
-                          Icon(
-                            Icons.cloud_off_rounded,
-                            color: Color(0xFF92D9F7),
-                            size: 16,
-                          ),
+                          Icon(Icons.cloud_off_rounded, color: aqua, size: 16),
                           SizedBox(width: 8),
                           Text(
                             'Offline demo',

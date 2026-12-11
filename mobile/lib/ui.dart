@@ -4,11 +4,22 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 
-const ink = Color(0xFF122B45);
-const blue = Color(0xFF2358D5);
-const mist = Color(0xFFF1F5FB);
-const teal = Color(0xFF0A786E);
-const coral = Color(0xFFE97759);
+// Shared brand colors for customer, professional, and staff surfaces.
+const night = Color(0xFF091B28);
+const ocean = Color(0xFF14374D);
+const ink = Color(0xFF132D3F);
+const mist = Color(0xFFF3F8FA);
+const ice = Color(0xFFF4FAFB);
+const blue = Color(0xFF2354C6);
+const sky = Color(0xFFA7C7FF);
+const teal = Color(0xFF087A70);
+const aqua = Color(0xFF55D6C8);
+const mint = Color(0xFFC0EEE4);
+const coral = Color(0xFFB64B3C);
+const amber = Color(0xFFB36A0B);
+const darkCanvas = Color(0xFF0B1A26);
+const darkSurface = Color(0xFF142B3B);
+const darkMuted = Color(0xFFAFC4D0);
 
 class PortfolioImage extends StatelessWidget {
   final String source;
@@ -63,22 +74,37 @@ class BrandIcon extends StatelessWidget {
 
 ThemeData appTheme({Brightness brightness = Brightness.light}) {
   final dark = brightness == Brightness.dark;
-  final scheme = ColorScheme.fromSeed(
-    seedColor: dark ? const Color(0xFF8EAEFF) : blue,
-    brightness: brightness,
-    primary: dark ? const Color(0xFFADC6FF) : blue,
-    secondary: dark ? const Color(0xFF70D8CC) : teal,
-    surface: dark ? const Color(0xFF142231) : Colors.white,
-  );
-  final background = dark ? const Color(0xFF0C1722) : mist;
-  final outline = dark ? const Color(0xFF405267) : const Color(0xFFD5DFEC);
+  final scheme = ColorScheme.fromSeed(seedColor: blue, brightness: brightness)
+      .copyWith(
+        primary: dark ? sky : blue,
+        onPrimary: dark ? night : Colors.white,
+        primaryContainer: dark
+            ? const Color(0xFF233F64)
+            : const Color(0xFFE7EDFF),
+        onPrimaryContainer: dark ? ice : blue,
+        secondary: dark ? aqua : teal,
+        onSecondary: dark ? night : Colors.white,
+        secondaryContainer: dark
+            ? const Color(0xFF164C49)
+            : const Color(0xFFE1F5F0),
+        onSecondaryContainer: dark ? mint : teal,
+        surface: dark ? darkSurface : Colors.white,
+        onSurface: dark ? ice : ink,
+        onSurfaceVariant: dark ? darkMuted : const Color(0xFF5A7080),
+        outline: dark ? const Color(0xFF547084) : const Color(0xFF8098A7),
+        outlineVariant: dark
+            ? const Color(0xFF345165)
+            : const Color(0xFFD8E4EA),
+        error: dark ? const Color(0xFFF6A08F) : coral,
+      );
+  final background = dark ? darkCanvas : mist;
+  final outline = scheme.outline;
 
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
     colorScheme: scheme,
     scaffoldBackgroundColor: background,
-    fontFamily: 'sans-serif',
     textTheme: TextTheme(
       headlineLarge: TextStyle(
         fontSize: 38,
@@ -111,6 +137,11 @@ ThemeData appTheme({Brightness brightness = Brightness.light}) {
         color: scheme.onSurface,
         height: 1.45,
       ),
+      bodySmall: TextStyle(
+        fontSize: 12,
+        color: scheme.onSurfaceVariant,
+        height: 1.4,
+      ),
     ),
     appBarTheme: AppBarTheme(
       backgroundColor: background,
@@ -131,10 +162,7 @@ ThemeData appTheme({Brightness brightness = Brightness.light}) {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(
-          color: dark ? const Color(0xFFADC6FF) : blue,
-          width: 1.8,
-        ),
+        borderSide: BorderSide(color: scheme.primary, width: 1.8),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
     ),
@@ -161,10 +189,7 @@ ThemeData appTheme({Brightness brightness = Brightness.light}) {
       color: scheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: BorderSide(
-          color: dark ? const Color(0xFF1E2F48) : const Color(0xFFE2E8F0),
-          width: 1,
-        ),
+        side: BorderSide(color: scheme.outlineVariant, width: 1),
       ),
     ),
     chipTheme: ChipThemeData(
@@ -173,10 +198,13 @@ ThemeData appTheme({Brightness brightness = Brightness.light}) {
     ),
     navigationBarTheme: NavigationBarThemeData(
       elevation: 0,
-      backgroundColor: dark ? const Color(0xFF0F1B2B) : Colors.white,
-      indicatorColor: (dark ? const Color(0xFFADC6FF) : blue).withValues(
-        alpha: .18,
-      ),
+      backgroundColor: scheme.surface,
+      indicatorColor: scheme.primaryContainer,
+    ),
+    dividerTheme: DividerThemeData(color: scheme.outlineVariant),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: dark ? ocean : night,
+      contentTextStyle: const TextStyle(color: Colors.white),
     ),
   );
 }
@@ -252,7 +280,6 @@ class SectionTitle extends StatelessWidget {
   const SectionTitle(this.title, {super.key, this.subtitle});
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.only(top: 12, bottom: 14),
       child: Column(
@@ -266,7 +293,7 @@ class SectionTitle extends StatelessWidget {
                 height: 20,
                 margin: const EdgeInsets.only(right: 10),
                 decoration: BoxDecoration(
-                  color: dark ? const Color(0xFFADC6FF) : blue,
+                  color: Theme.of(context).colorScheme.primary,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -311,8 +338,13 @@ class Tag extends StatelessWidget {
             ink => theme.colorScheme.onSurface,
             blue => theme.colorScheme.primary,
             teal => theme.colorScheme.secondary,
+            coral => theme.colorScheme.error,
+            amber => const Color(0xFFF5C36B),
+            Colors.grey => darkMuted,
             _ => color,
           }
+        : color == Colors.grey
+        ? theme.colorScheme.onSurfaceVariant
         : color;
     final isStar = icon == Icons.star_rounded || icon == Icons.star;
     return Container(
@@ -332,7 +364,9 @@ class Tag extends StatelessWidget {
             Icon(
               icon,
               size: 14,
-              color: isStar ? const Color(0xFFF59E0B) : effectiveColor,
+              color: isStar
+                  ? (dark ? const Color(0xFFF5C36B) : amber)
+                  : effectiveColor,
             ),
             const SizedBox(width: 4),
           ],
@@ -364,7 +398,9 @@ class EmptyState extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final accent = theme.colorScheme.primary;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 16),
       child: Center(
@@ -377,19 +413,19 @@ class EmptyState extends StatelessWidget {
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    blue.withValues(alpha: dark ? .24 : .12),
-                    blue.withValues(alpha: 0),
+                    accent.withValues(alpha: dark ? .24 : .12),
+                    accent.withValues(alpha: 0),
                   ],
                 ),
                 border: Border.all(
-                  color: blue.withValues(alpha: dark ? .35 : .18),
+                  color: accent.withValues(alpha: dark ? .35 : .18),
                   width: 1.5,
                 ),
               ),
               child: Center(
                 child: Icon(
                   icon,
-                  color: dark ? const Color(0xFFADC6FF) : blue,
+                  color: Theme.of(context).colorScheme.primary,
                   size: 36,
                 ),
               ),
@@ -520,9 +556,11 @@ class ProfessionalCard extends StatelessWidget {
     final categories = profile['categories'] as List;
     final name = '${profile['business_name']}';
     final rating = (profile['rating'] as num?)?.toStringAsFixed(1) ?? 'New';
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final primaryColor = dark ? const Color(0xFFADC6FF) : blue;
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final primaryColor = theme.colorScheme.primary;
 
+    final compact = MediaQuery.sizeOf(context).width < 420;
     return Card(
       margin: const EdgeInsets.only(bottom: 14),
       child: InkWell(
@@ -544,13 +582,15 @@ class ProfessionalCard extends StatelessWidget {
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [
-                          blue.withValues(alpha: dark ? .24 : .12),
-                          teal.withValues(alpha: dark ? .18 : .08),
+                          primaryColor.withValues(alpha: dark ? .24 : .12),
+                          theme.colorScheme.secondary.withValues(
+                            alpha: dark ? .18 : .08,
+                          ),
                         ],
                       ),
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color: blue.withValues(alpha: dark ? .35 : .18),
+                        color: primaryColor.withValues(alpha: dark ? .35 : .18),
                         width: 1.2,
                       ),
                     ),
@@ -584,9 +624,13 @@ class ProfessionalCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  ?trailing,
+                  if (!compact) ?trailing,
                 ],
               ),
+              if (compact && trailing != null) ...[
+                const Gap(10),
+                Align(alignment: Alignment.centerLeft, child: trailing!),
+              ],
               const Gap(14),
               Text(
                 '${profile['bio']}',
@@ -615,28 +659,47 @@ class ProfessionalCard extends StatelessWidget {
                 ],
               ),
               const Gap(14),
-              Row(
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  Icon(
-                    Icons.location_on_outlined,
-                    size: 15,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      profile['distance_km'] != null
-                          ? '${profile['distance_km']} km away'
-                          : (profile['areas'] as List)
-                                .map((a) => a['name'])
-                                .join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.location_on_outlined,
+                        size: 15,
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
-                    ),
+                      const SizedBox(width: 4),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: compact
+                              ? (MediaQuery.sizeOf(context).width - 160).clamp(
+                                  80,
+                                  210,
+                                )
+                              : 360,
+                        ),
+                        child: Text(
+                          profile['distance_km'] != null
+                              ? '${profile['distance_km']} km away'
+                              : (profile['areas'] as List)
+                                    .map((a) => a['name'])
+                                    .join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(

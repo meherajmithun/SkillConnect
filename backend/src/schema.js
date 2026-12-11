@@ -26,7 +26,9 @@ export function schema(postgres) {
     );
     CREATE TABLE IF NOT EXISTS professional_categories (
       professional_id INTEGER NOT NULL REFERENCES professionals(id) ON DELETE CASCADE,
-      category_id INTEGER NOT NULL REFERENCES categories(id), PRIMARY KEY(professional_id, category_id)
+      category_id INTEGER NOT NULL REFERENCES categories(id),
+      starting_price TEXT, description TEXT NOT NULL DEFAULT '', duration_minutes INTEGER NOT NULL DEFAULT 60,
+      PRIMARY KEY(professional_id, category_id)
     );
     CREATE TABLE IF NOT EXISTS professional_areas (
       professional_id INTEGER NOT NULL REFERENCES professionals(id) ON DELETE CASCADE,
@@ -34,11 +36,13 @@ export function schema(postgres) {
     );
     CREATE TABLE IF NOT EXISTS portfolio (
       id ${id}, professional_id INTEGER NOT NULL REFERENCES professionals(id) ON DELETE CASCADE,
-      title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT ''
+      title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', image TEXT NOT NULL DEFAULT '',
+      category_id INTEGER REFERENCES categories(id)
     );
     CREATE TABLE IF NOT EXISTS slots (
       id ${id}, professional_id INTEGER NOT NULL REFERENCES professionals(id) ON DELETE CASCADE,
-      starts_at TEXT NOT NULL, ends_at TEXT NOT NULL, CHECK(ends_at > starts_at)
+      starts_at TEXT NOT NULL, ends_at TEXT NOT NULL, category_id INTEGER REFERENCES categories(id),
+      CHECK(ends_at > starts_at)
     );
     CREATE TABLE IF NOT EXISTS quotes (
       id ${id}, customer_id INTEGER NOT NULL REFERENCES users(id), professional_id INTEGER NOT NULL REFERENCES professionals(id),

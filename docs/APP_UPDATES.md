@@ -1,4 +1,25 @@
-# App updates · version 2.1.8
+# App updates · version 2.2.0
+
+Version 2.2.0, build 20, adds company names during provider registration,
+individual service prices, descriptions and durations, service-tagged projects,
+service-specific and weekly availability, a provider setup checklist, saved
+account switching, booking progress, and clearer provider trust details. The
+production APK is `dist/SkillConnect-v2.2.0-production.apk`.
+
+The new service and availability features require the matching backend update.
+An APK installed before that deployment can still show existing data, but the
+new service settings will not save to the older API.
+
+## Earlier app updates
+
+Version 2.1.9, build 19, refreshes the app colors in light and dark mode and
+improves the discovery filters, professional cards, activity tabs, and business
+dashboard on compact screens. The production APK is
+`dist/SkillConnect-v2.1.9-production.apk`.
+
+The staff admin page also gains matching colors, a system dark mode, and
+mobile-friendly forms. These admin changes are served by the backend and are
+not contained in the Android APK.
 
 Version 2.1.8, build 18, adapts the app navigation to screen width: phones use
 the bottom bar and wider screens use a side rail. The welcome layout scales to
@@ -9,8 +30,6 @@ information and clearly labels demo-only behaviour. The production APK is
 The browser-based admin console now has a responsive dashboard and labelled
 record cards on narrow screens. Staff can open `/admin/` on the hosted API from
 a phone without installing the APK.
-
-## Earlier app updates
 
 Version 2.1.6, build 16, connects the installed APK directly to the team's
 Railway API. Release builds ignore old saved server URLs and hide server
