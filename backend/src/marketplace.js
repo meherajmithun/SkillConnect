@@ -558,6 +558,11 @@ export function marketplaceRoutes(app, db, config, auth) {
         "Use valid filters and coordinates; distance requires latitude and longitude.",
       );
     const rows = await db.read(async (tx) => {
+      const searchTerms = String(q.q || "")
+        .trim()
+        .toLowerCase()
+        .split(/\s+/)
+        .filter(Boolean);
       const ads =
         category && area
           ? await tx.all(
@@ -586,10 +591,12 @@ export function marketplaceRoutes(app, db, config, auth) {
           (!area || p.areas.some((a) => a.id === area)) &&
           p.rating >= rating &&
           (q.available !== "true" || p.available) &&
-          (!q.q ||
-            `${p.business_name} ${p.skills} ${p.bio}`
-              .toLowerCase()
-              .includes(String(q.q).toLowerCase())) &&
+          (searchTerms.length === 0 ||
+            searchTerms.every((term) =>
+              `${p.business_name} ${p.skills} ${p.bio} ${p.business_address} ${p.categories.map((service) => `${service.name} ${service.description}`).join(" ")}`
+                .toLowerCase()
+                .includes(term),
+            )) &&
           (maxDistance == null ||
             (p.distance_km != null && p.distance_km <= maxDistance)),
       );

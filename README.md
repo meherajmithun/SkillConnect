@@ -149,7 +149,7 @@ local development. For custom settings, copy `.env.example` to `.env` in
 | `docs/` | API, setup, deployment, and project documentation |
 | `dist/` | Built Android APKs |
 
-The current Android release is `dist/SkillConnect-v2.2.1-production.apk`. It
+The current Android release is `dist/SkillConnect-v2.2.2-production.apk`. It
 connects automatically to the team's Railway API. See the
 [Android installation guide](docs/ANDROID_SHARING.md).
 

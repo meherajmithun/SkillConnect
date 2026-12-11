@@ -173,13 +173,40 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final api = testApi()
-      ..ready = true
-      ..user = customerUser;
+    final searches = <String?>[];
+    final api =
+        testApi(
+            inspect: (request) {
+              if (request.url.path == '/api/professionals/') {
+                searches.add(request.url.queryParameters['q']);
+              }
+            },
+          )
+          ..ready = true
+          ..user = customerUser;
     await tester.pumpWidget(SkillConnectApp(api: api));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Find professionals'));
+    final search = find.widgetWithText(TextField, 'Search services');
+    await tester.ensureVisible(search);
+    await tester.enterText(search, 'Electrician');
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
+    expect(searches.last, 'Electrician');
+    await tester.ensureVisible(find.text('More filters'));
+    await tester.tap(find.text('More filters'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sort by'), findsOneWidget);
+    expect(find.text('Service area'), findsOneWidget);
+    await tester.ensureVisible(find.text('Any rating'));
+    await tester.tap(find.text('Any rating'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('4+ stars').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Clear filters'));
+    await tester.tap(find.text('Clear filters'));
+    await tester.pumpAndSettle();
+    expect(find.text('Any rating'), findsOneWidget);
+    expect(searches.last, isNull);
     expect(tester.takeException(), isNull);
     await tester.ensureVisible(find.text('Rahim Electrical Works'));
     await tester.pumpAndSettle();
@@ -272,7 +299,7 @@ void main() {
     expect(find.text('Could not connect'), findsOneWidget);
     expect(find.text('Try again'), findsOneWidget);
     expect(find.text('A little help.\nRight around here.'), findsOneWidget);
-    expect(find.text('What do you need a hand with?'), findsOneWidget);
+    expect(find.text('Find a service'), findsOneWidget);
     expect(find.text('Discover'), findsOneWidget);
     expect(tester.takeException(), isNull);
     unavailable = false;

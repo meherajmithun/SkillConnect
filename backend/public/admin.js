@@ -16,6 +16,19 @@ const resources = [
   "commissions",
 ];
 const nameOnlyResources = new Set(["categories", "areas", "packages"]);
+const mobileSummaryFields = {
+  users: ["id", "username", "email", "role"],
+  professionals: ["id", "business_name", "verified", "available"],
+  categories: ["id", "name", "active", "icon"],
+  areas: ["id", "name", "city"],
+  bookings: ["id", "customer", "professional", "status"],
+  quotes: ["id", "customer", "professional", "status"],
+  reviews: ["id", "professional", "rating", "visible"],
+  promotions: ["id", "professional", "status", "expires_at"],
+  packages: ["id", "name", "days", "price"],
+  reports: ["id", "reason", "resolved"],
+  commissions: ["id", "business_name", "balance", "commission_due_date"],
+};
 
 function hasRole(...roles) {
   const role = currentUser?.admin_role || "super_admin";
@@ -417,6 +430,21 @@ async function load() {
   for (const row of data.results) {
     const tr = document.createElement("tr");
     tr.className = "record-row";
+    const titleKey = ["business_name", "name", "username"].find(
+      (key) => row[key],
+    );
+    tr.dataset.title = String(
+      (titleKey && row[titleKey]) || `${resource.slice(0, -1)} #${row.id}`,
+    );
+    const configuredSummary = mobileSummaryFields[resource] || [];
+    const matchingSummary = keys.filter(
+      (key) => configuredSummary.includes(key) && key !== titleKey,
+    );
+    const summary =
+      matchingSummary.length >= 2
+        ? matchingSummary
+        : keys.filter((key) => key !== titleKey).slice(0, 4);
+    const hiddenFields = keys.filter((key) => !summary.includes(key));
     tr.dataset.search = nameOnlySearch
       ? String(row.name ?? "").toLowerCase()
       : JSON.stringify(row).toLowerCase();
@@ -428,11 +456,25 @@ async function load() {
           ? "Commission due date"
           : key.replaceAll("_", " ");
       td.textContent = recordValue(key, row[key]);
+      if (hiddenFields.includes(key)) td.classList.add("record-secondary");
       tr.append(td);
     }
     const actions = document.createElement("td");
     actions.className = "actions-cell";
     actions.dataset.label = "Actions";
+    if (hiddenFields.length) {
+      const details = document.createElement("button");
+      details.type = "button";
+      details.className = "record-details secondary-button";
+      details.textContent = "Show details";
+      details.setAttribute("aria-expanded", "false");
+      details.addEventListener("click", () => {
+        const expanded = tr.classList.toggle("expanded");
+        details.textContent = expanded ? "Hide details" : "Show details";
+        details.setAttribute("aria-expanded", String(expanded));
+      });
+      actions.append(details);
+    }
     const toggle = (field, label) =>
       actions.append(
         button(label, async () => {

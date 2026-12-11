@@ -1,4 +1,14 @@
-# App updates · version 2.2.1
+# App updates · version 2.2.2
+
+Version 2.2.2, build 22, improves customer discovery with live service-name
+search, a visible service-area selector, compact service choices, and a focused
+panel for rating, distance and sorting. Company cards avoid empty descriptions
+and label comparison clearly. The provider dashboard shows availability and
+location status beside the business name and moves activity totals higher.
+The administrator board uses compact, expandable record cards on phones.
+The production APK is `dist/SkillConnect-v2.2.2-production.apk`.
+
+## Earlier app updates
 
 Version 2.2.1, build 21, lets companies add a public street address and choose
 their actual business location on a map. Customers can view the address and map
@@ -6,8 +16,6 @@ pin on the company profile and open the pin in Maps. Invalid old coordinates
 are hidden until the company updates its pin; distance is shown only when both
 the company pin and selected area's center are valid. The production APK is
 `dist/SkillConnect-v2.2.1-production.apk`.
-
-## Earlier app updates
 
 Version 2.2.0, build 20, adds company names during provider registration,
 individual service prices, descriptions and durations, service-tagged projects,

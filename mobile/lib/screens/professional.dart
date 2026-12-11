@@ -71,6 +71,25 @@ class BusinessScreen extends StatelessWidget {
                   'Services: ${(p['categories'] as List).map((c) => c['name']).join(', ')}\nAreas: ${(p['areas'] as List).map((a) => '${a['name']}, ${a['city'] ?? 'Dhaka'}').join(' · ')}',
                   style: const TextStyle(color: Colors.white),
                 ),
+                const Gap(14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    Tag(
+                      p['available'] == true ? 'Taking requests' : 'Paused',
+                      color: mint,
+                      icon: Icons.bolt_rounded,
+                    ),
+                    Tag(
+                      p['location_valid'] == true
+                          ? 'Location visible'
+                          : 'Add map location',
+                      color: mint,
+                      icon: Icons.location_on_outlined,
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
@@ -83,6 +102,9 @@ class BusinessScreen extends StatelessWidget {
                 (data[3]['results'] as List?)?.isNotEmpty == true,
             onUpdated: reload,
           ),
+          const Gap(24),
+          const SectionTitle('Business at a glance'),
+          StatsGrid(data: data[1]),
           const Gap(20),
           Card(
             child: Padding(
@@ -253,9 +275,6 @@ class BusinessScreen extends StatelessWidget {
               ),
             ),
           ],
-          const Gap(24),
-          const SectionTitle('Business at a glance'),
-          StatsGrid(data: data[1]),
           const Gap(24),
           Card(
             child: Padding(

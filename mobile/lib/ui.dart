@@ -10,10 +10,10 @@ const ocean = Color(0xFF14374D);
 const ink = Color(0xFF132D3F);
 const mist = Color(0xFFF3F8FA);
 const ice = Color(0xFFF4FAFB);
-const blue = Color(0xFF2354C6);
-const sky = Color(0xFFA7C7FF);
-const teal = Color(0xFF087A70);
-const aqua = Color(0xFF55D6C8);
+const blue = Color(0xFF315FD4);
+const sky = Color(0xFFACC9FF);
+const teal = Color(0xFF087F78);
+const aqua = Color(0xFF61D9CD);
 const mint = Color(0xFFC0EEE4);
 const coral = Color(0xFFB64B3C);
 const amber = Color(0xFFB36A0B);
@@ -647,13 +647,15 @@ class ProfessionalCard extends StatelessWidget {
                 const Gap(10),
                 Align(alignment: Alignment.centerLeft, child: trailing!),
               ],
-              const Gap(14),
-              Text(
-                '${profile['bio']}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(height: 1.45),
-              ),
+              if ('${profile['bio'] ?? ''}'.trim().isNotEmpty) ...[
+                const Gap(14),
+                Text(
+                  '${profile['bio']}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(height: 1.45),
+                ),
+              ],
               const Gap(14),
               Wrap(
                 spacing: 8,

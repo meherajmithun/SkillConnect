@@ -358,6 +358,11 @@ test("provider onboarding publishes selected services and areas for real custome
     found.data.results.map((p) => p.id),
     [initial.id],
   );
+  assert.ok(
+    (await request("GET", "professionals/?q=electrician")).data.results.some(
+      (p) => p.id === initial.id,
+    ),
+  );
   const requestBody = {
     ...bookingBody(),
     professional: initial.id,

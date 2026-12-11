@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -19,12 +21,15 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   late Future<List<List<Json>>> catalogs;
   Future<Json>? results;
   final search = TextEditingController();
+  Timer? searchDebounce;
   int? category, area;
   String sort = 'recommended';
   double rating = 0;
   double? distance;
   bool available = false;
   bool map = false;
+  bool showAdvanced = false;
+  bool showAllServices = false;
   List<Json> areas = [];
   final Map<int, Json> compare = {};
   int page = 1;
@@ -40,6 +45,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   @override
   void dispose() {
+    searchDebounce?.cancel();
     search.dispose();
     super.dispose();
   }
@@ -75,6 +81,20 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   void refresh() => setState(() => find());
+  void clearFilters() {
+    searchDebounce?.cancel();
+    search.clear();
+    setState(() {
+      category = null;
+      area = null;
+      sort = 'recommended';
+      rating = 0;
+      distance = null;
+      available = false;
+      find();
+    });
+  }
+
   void reconnect() => setState(() {
     catalogs = Future.wait([
       widget.api.list('categories/'),
@@ -100,6 +120,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         selectedArea?['latitude'] as num?,
         selectedArea?['longitude'] as num?,
       );
+      final advancedCount = [
+        rating > 0,
+        distance != null,
+        sort != 'recommended',
+      ].where((enabled) => enabled).length;
       return PageBody(
         children: [
           Container(
@@ -255,216 +280,303 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           ],
           const Gap(24),
           const SectionTitle(
-            'What do you need a hand with?',
-            subtitle:
-                'Choose a skill and your area to find a local professional.',
+            'Find a service',
+            subtitle: 'Search by service or company, then refine the results.',
           ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                ChoiceChip(
-                  label: const Text('All services'),
-                  selected: category == null,
-                  onSelected: !connected
-                      ? null
-                      : (_) {
-                          category = null;
-                          refresh();
-                        },
-                ),
-                for (final c in categories)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 8),
-                    child: ChoiceChip(
-                      avatar: Icon(serviceIcon(c['icon']), size: 18),
-                      label: Text(c['name']),
-                      selected: category == c['id'],
-                      onSelected: (_) {
-                        category = category == c['id'] ? null : c['id'];
+          TextField(
+            controller: search,
+            enabled: connected,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: 'AC repair, cleaning, company name',
+              labelText: 'Search services',
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: search.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () {
+                        searchDebounce?.cancel();
+                        search.clear();
                         refresh();
                       },
                     ),
-                  ),
-              ],
             ),
-          ),
-          const Gap(20),
-          LayoutBuilder(
-            builder: (context, c) {
-              final fields = [
-                TextField(
-                  controller: search,
-                  enabled: connected,
-                  decoration: const InputDecoration(
-                    labelText: 'Search a name or skill',
-                    prefixIcon: Icon(Icons.search),
-                  ),
-                  onSubmitted: (_) => refresh(),
-                ),
-                DropdownButtonFormField<int>(
-                  initialValue: areas.any((a) => a['id'] == area) ? area : null,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Your area',
-                    prefixIcon: Icon(Icons.location_on_outlined),
-                  ),
-                  items: [
-                    const DropdownMenuItem<int>(
-                      value: null,
-                      child: Text('All areas'),
-                    ),
-                    for (final a in areas)
-                      DropdownMenuItem(
-                        value: a['id'] as int,
-                        child: Text(a['name']),
-                      ),
-                  ],
-                  onChanged: !connected
-                      ? null
-                      : (v) {
-                          area = v;
-                          final chosen = areas
-                              .where((item) => item['id'] == v)
-                              .firstOrNull;
-                          if (!validBusinessLocation(
-                            chosen?['latitude'] as num?,
-                            chosen?['longitude'] as num?,
-                          )) {
-                            distance = null;
-                          }
-                          refresh();
-                        },
-                ),
-              ];
-              if (c.maxWidth < 600) {
-                return Column(children: [fields[0], const Gap(), fields[1]]);
-              }
-              return Row(
-                children: [
-                  Expanded(flex: 2, child: fields[0]),
-                  const SizedBox(width: 16),
-                  Expanded(child: fields[1]),
-                ],
+            onChanged: (_) {
+              setState(() {});
+              searchDebounce?.cancel();
+              searchDebounce = Timer(
+                const Duration(milliseconds: 350),
+                refresh,
               );
             },
+            onSubmitted: (_) {
+              searchDebounce?.cancel();
+              refresh();
+            },
           ),
-          const Gap(12),
-          LayoutBuilder(
-            builder: (context, constraints) => Wrap(
-              spacing: 12,
-              runSpacing: 10,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                SizedBox(
-                  width: constraints.maxWidth < 560
-                      ? constraints.maxWidth
-                      : 175,
-                  child: DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    initialValue: sort,
-                    decoration: const InputDecoration(labelText: 'Sort by'),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'recommended',
-                        child: Text('Recommended'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'rating',
-                        child: Text('Highest rated'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'distance',
-                        child: Text('Nearest'),
-                      ),
-                    ],
-                    onChanged: !connected
-                        ? null
-                        : (v) {
-                            sort = v!;
-                            refresh();
-                          },
-                  ),
-                ),
-                SizedBox(
-                  width: constraints.maxWidth < 560
-                      ? constraints.maxWidth
-                      : 140,
-                  child: DropdownButtonFormField<double>(
-                    isExpanded: true,
-                    initialValue: rating,
-                    decoration: const InputDecoration(labelText: 'Rating'),
-                    items: const [
-                      DropdownMenuItem(value: 0, child: Text('Any rating')),
-                      DropdownMenuItem(value: 4, child: Text('4+ stars')),
-                      DropdownMenuItem(value: 4.5, child: Text('4.5+ stars')),
-                    ],
-                    onChanged: !connected
-                        ? null
-                        : (v) {
-                            rating = v!;
-                            refresh();
-                          },
-                  ),
-                ),
-                SizedBox(
-                  width: constraints.maxWidth < 560
-                      ? constraints.maxWidth
-                      : 160,
-                  child: DropdownButtonFormField<double>(
-                    isExpanded: true,
-                    key: ValueKey(distance),
-                    initialValue: distance,
-                    decoration: const InputDecoration(labelText: 'Distance'),
-                    items: const [
-                      DropdownMenuItem<double>(
-                        value: null,
-                        child: Text('Any distance'),
-                      ),
-                      DropdownMenuItem(value: 5, child: Text('Within 5 km')),
-                      DropdownMenuItem(value: 10, child: Text('Within 10 km')),
-                      DropdownMenuItem(value: 20, child: Text('Within 20 km')),
-                    ],
-                    onChanged: !connected || !areaHasLocation
-                        ? null
-                        : (v) {
-                            distance = v;
-                            refresh();
-                          },
-                  ),
-                ),
-                FilterChip(
-                  label: const Text('Available now'),
-                  selected: available,
-                  onSelected: !connected
-                      ? null
-                      : (v) {
-                          available = v;
-                          refresh();
-                        },
-                ),
-                IconButton(
-                  tooltip: map ? 'Show list' : 'Show map',
-                  onPressed: !connected
-                      ? null
-                      : () => setState(() => map = !map),
-                  icon: Icon(
-                    map ? Icons.view_list_outlined : Icons.map_outlined,
-                  ),
-                ),
-                SizedBox(
-                  width: constraints.maxWidth < 560
-                      ? constraints.maxWidth
-                      : null,
-                  child: FilledButton.icon(
-                    onPressed: connected ? refresh : null,
-                    icon: const Icon(Icons.search),
-                    label: const Text('Find professionals'),
-                  ),
-                ),
-              ],
+          const Gap(14),
+          DropdownButtonFormField<int>(
+            key: ValueKey(area),
+            initialValue: areas.any((item) => item['id'] == area) ? area : null,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Service area',
+              prefixIcon: Icon(Icons.location_on_outlined),
             ),
+            items: [
+              const DropdownMenuItem<int>(
+                value: null,
+                child: Text('All areas'),
+              ),
+              for (final item in areas)
+                DropdownMenuItem(
+                  value: item['id'] as int,
+                  child: Text(item['name']),
+                ),
+            ],
+            onChanged: !connected
+                ? null
+                : (value) {
+                    area = value;
+                    final chosen = areas
+                        .where((item) => item['id'] == value)
+                        .firstOrNull;
+                    if (!validBusinessLocation(
+                      chosen?['latitude'] as num?,
+                      chosen?['longitude'] as num?,
+                    )) {
+                      distance = null;
+                      if (sort == 'distance') sort = 'recommended';
+                    }
+                    refresh();
+                  },
           ),
+          const Gap(14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ChoiceChip(
+                label: const Text('All services'),
+                selected: category == null,
+                onSelected: !connected
+                    ? null
+                    : (_) {
+                        category = null;
+                        refresh();
+                      },
+              ),
+              for (final c
+                  in showAllServices
+                      ? categories
+                      : [
+                          ...categories.take(4),
+                          ...categories
+                              .skip(4)
+                              .where((c) => c['id'] == category),
+                        ])
+                ChoiceChip(
+                  avatar: Icon(serviceIcon(c['icon']), size: 18),
+                  label: Text(c['name']),
+                  selected: category == c['id'],
+                  onSelected: connected
+                      ? (_) {
+                          category = category == c['id'] ? null : c['id'];
+                          refresh();
+                        }
+                      : null,
+                ),
+              if (categories.length > 4)
+                TextButton.icon(
+                  onPressed: () =>
+                      setState(() => showAllServices = !showAllServices),
+                  icon: Icon(
+                    showAllServices
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                  ),
+                  label: Text(
+                    showAllServices
+                        ? 'Fewer services'
+                        : 'All ${categories.length} services',
+                  ),
+                ),
+            ],
+          ),
+          const Gap(14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              FilterChip(
+                avatar: const Icon(Icons.bolt_rounded, size: 18),
+                label: const Text('Available now'),
+                selected: available,
+                onSelected: !connected
+                    ? null
+                    : (value) {
+                        available = value;
+                        refresh();
+                      },
+              ),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.tune_rounded),
+                label: Text(
+                  showAdvanced
+                      ? 'Hide filters'
+                      : advancedCount == 0
+                      ? 'More filters'
+                      : 'More filters ($advancedCount)',
+                ),
+                onPressed: () => setState(() => showAdvanced = !showAdvanced),
+              ),
+              OutlinedButton.icon(
+                icon: Icon(map ? Icons.view_list_outlined : Icons.map_outlined),
+                label: Text(map ? 'List view' : 'Map view'),
+                onPressed: !connected ? null : () => setState(() => map = !map),
+              ),
+              if (search.text.isNotEmpty ||
+                  category != null ||
+                  area != null ||
+                  rating > 0 ||
+                  distance != null ||
+                  sort != 'recommended' ||
+                  available)
+                TextButton(
+                  onPressed: clearFilters,
+                  child: const Text('Clear filters'),
+                ),
+            ],
+          ),
+          if (showAdvanced) ...[
+            const Gap(12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    LayoutBuilder(
+                      builder: (context, constraints) => Wrap(
+                        spacing: 12,
+                        runSpacing: 10,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          SizedBox(
+                            width: constraints.maxWidth < 560
+                                ? constraints.maxWidth
+                                : 175,
+                            child: DropdownButtonFormField<String>(
+                              key: ValueKey(sort),
+                              isExpanded: true,
+                              initialValue: sort,
+                              decoration: const InputDecoration(
+                                labelText: 'Sort by',
+                              ),
+                              items: [
+                                DropdownMenuItem(
+                                  value: 'recommended',
+                                  child: Text('Recommended'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'rating',
+                                  child: Text('Highest rated'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'distance',
+                                  enabled: areaHasLocation,
+                                  child: Text('Nearest'),
+                                ),
+                              ],
+                              onChanged: !connected
+                                  ? null
+                                  : (v) {
+                                      sort = v!;
+                                      refresh();
+                                    },
+                            ),
+                          ),
+                          SizedBox(
+                            width: constraints.maxWidth < 560
+                                ? constraints.maxWidth
+                                : 140,
+                            child: DropdownButtonFormField<double>(
+                              key: ValueKey(rating),
+                              isExpanded: true,
+                              initialValue: rating,
+                              decoration: const InputDecoration(
+                                labelText: 'Rating',
+                              ),
+                              items: const [
+                                DropdownMenuItem(
+                                  value: 0,
+                                  child: Text('Any rating'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 4,
+                                  child: Text('4+ stars'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 4.5,
+                                  child: Text('4.5+ stars'),
+                                ),
+                              ],
+                              onChanged: !connected
+                                  ? null
+                                  : (v) {
+                                      rating = v!;
+                                      refresh();
+                                    },
+                            ),
+                          ),
+                          SizedBox(
+                            width: constraints.maxWidth < 560
+                                ? constraints.maxWidth
+                                : 160,
+                            child: DropdownButtonFormField<double>(
+                              isExpanded: true,
+                              key: ValueKey(distance),
+                              initialValue: distance,
+                              decoration: const InputDecoration(
+                                labelText: 'Distance',
+                              ),
+                              items: const [
+                                DropdownMenuItem<double>(
+                                  value: null,
+                                  child: Text('Any distance'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 5,
+                                  child: Text('Within 5 km'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 10,
+                                  child: Text('Within 10 km'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 20,
+                                  child: Text('Within 20 km'),
+                                ),
+                              ],
+                              onChanged: !connected || !areaHasLocation
+                                  ? null
+                                  : (v) {
+                                      distance = v;
+                                      refresh();
+                                    },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           if (areaHasLocation)
             Padding(
               padding: const EdgeInsets.only(top: 10),
@@ -550,8 +662,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     SectionTitle(
-                      '${snapshot.data!['count']} professionals',
-                      subtitle: 'Compare their work, experience and customer reviews.',
+                      '${snapshot.data!['count']} ${snapshot.data!['count'] == 1 ? 'company' : 'companies'} found',
+                      subtitle:
+                          'Compare services, experience and customer reviews.',
                     ),
                     if (rows.isEmpty)
                       const EmptyState(
@@ -584,22 +697,28 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                               child: ProfessionalCard(
                                 profile: pro,
                                 onTap: () => open(pro),
-                                trailing: Checkbox(
-                                  value: compare.containsKey(pro['id']),
-                                  semanticLabel:
-                                      'Compare ${pro['business_name']}',
-                                  onChanged: (v) => setState(() {
-                                    if (v == false) {
-                                      compare.remove(pro['id']);
-                                    } else if (compare.length < 3) {
-                                      compare[pro['id']] = pro;
-                                    } else {
-                                      showMessage(
-                                        context,
-                                        'Compare up to three professionals at a time.',
-                                      );
-                                    }
-                                  }),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Checkbox(
+                                      value: compare.containsKey(pro['id']),
+                                      semanticLabel:
+                                          'Compare ${pro['business_name']}',
+                                      onChanged: (v) => setState(() {
+                                        if (v == false) {
+                                          compare.remove(pro['id']);
+                                        } else if (compare.length < 3) {
+                                          compare[pro['id']] = pro;
+                                        } else {
+                                          showMessage(
+                                            context,
+                                            'Compare up to three companies at a time.',
+                                          );
+                                        }
+                                      }),
+                                    ),
+                                    const Text('Compare'),
+                                  ],
                                 ),
                               ),
                             ),

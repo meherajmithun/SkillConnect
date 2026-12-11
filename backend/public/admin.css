@@ -14,10 +14,10 @@
   --line: #d8e4ea;
   --field-line: #8098a7;
   --paper: #ffffff;
-  --blue: #2354c6;
-  --blue-dark: #1943a7;
-  --teal: #087a70;
-  --aqua: #55d6c8;
+  --blue: #315fd4;
+  --blue-dark: #244bab;
+  --teal: #087f78;
+  --aqua: #61d9cd;
   --danger: #b64b3c;
   --pale-blue: #e7edff;
   --pale-teal: #e1f5f0;
@@ -675,7 +675,8 @@ nav button:hover:not(:disabled) {
     display: none;
   }
   .record-row {
-    display: block;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     margin-bottom: 12px;
     border: 1px solid var(--line);
     border-radius: 15px;
@@ -692,6 +693,30 @@ nav button:hover:not(:disabled) {
     font-size: 14px;
     overflow-wrap: anywhere;
   }
+  .record-row td:first-child,
+  .record-row .actions-cell {
+    grid-column: 1 / -1;
+  }
+  .record-row::before {
+    grid-column: 1 / -1;
+    content: attr(data-title);
+    padding: 15px;
+    background: var(--record-head);
+    color: var(--ink);
+    font-size: 17px;
+    font-weight: 750;
+    overflow-wrap: anywhere;
+  }
+  .record-row .record-secondary {
+    display: none;
+  }
+  .record-row.expanded .record-secondary {
+    display: block;
+  }
+  .record-row .record-details {
+    display: inline-flex;
+    margin-right: 10px;
+  }
   .record-row td::before {
     display: block;
     margin-bottom: 4px;
@@ -703,9 +728,7 @@ nav button:hover:not(:disabled) {
     text-transform: uppercase;
   }
   .record-row td:first-child {
-    background: var(--record-head);
-    color: var(--ink);
-    font-weight: 750;
+    background: var(--paper);
   }
   .record-row .actions-cell {
     min-width: 0;
@@ -738,6 +761,11 @@ nav button:hover:not(:disabled) {
     min-height: 44px;
   }
 }
+@media (min-width: 721px) {
+  .record-details {
+    display: none;
+  }
+}
 @media (max-width: 380px) {
   .brand strong {
     font-size: 15px;
@@ -752,6 +780,9 @@ nav button:hover:not(:disabled) {
   }
   #logout {
     margin-left: auto;
+  }
+  .record-row {
+    grid-template-columns: 1fr;
   }
 }
 @media (prefers-color-scheme: dark) {
