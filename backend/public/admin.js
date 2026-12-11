@@ -191,6 +191,7 @@ async function load() {
 
   $("add").hidden =
     !canSuper || !["categories", "areas", "packages"].includes(resource);
+  $("create-staff").hidden = !canSuper || resource !== "users";
   document.querySelector("#commission-settings")?.remove();
   const settingsButton =
     resource === "commissions" && canFinance
@@ -552,6 +553,31 @@ $("add").addEventListener("click", async () => {
     await refresh();
   } catch (error) {
     feedback(error);
+  }
+});
+$("create-staff").addEventListener("click", () => {
+  $("staff-form").reset();
+  $("staff-feedback").hidden = true;
+  $("staff-dialog").showModal();
+});
+$("cancel-staff").addEventListener("click", () => $("staff-dialog").close());
+$("staff-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  feedback();
+  const form = event.currentTarget;
+  const submit = form.querySelector('[type="submit"]');
+  submit.disabled = true;
+  try {
+    await api("admin/staff/", "POST", Object.fromEntries(new FormData(form)));
+    $("staff-dialog").close();
+    form.reset();
+    await refresh();
+    feedback("Staff account created.", "success");
+  } catch (error) {
+    $("staff-feedback").textContent = error.message || String(error);
+    $("staff-feedback").hidden = false;
+  } finally {
+    submit.disabled = false;
   }
 });
 if (sessionStorage.getItem("access"))

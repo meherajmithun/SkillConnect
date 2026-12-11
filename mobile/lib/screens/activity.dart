@@ -744,7 +744,7 @@ class BookingCard extends StatelessWidget {
                           ],
                         ),
                       );
-                      if (confirmed != true) return;
+                      if (confirmed != true || !context.mounted) return;
                       final body = <String, dynamic>{'status': target};
                       if (target == 'completed') {
                         final amount = await showDialog<String>(

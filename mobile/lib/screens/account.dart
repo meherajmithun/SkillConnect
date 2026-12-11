@@ -666,15 +666,8 @@ class AccountScreen extends StatelessWidget {
           const Gap(),
           SectionTitle(
             'Administration',
-            subtitle: api.user!['admin_role'] != null
-                ? 'Role: ${(api.user!['admin_role'] as String).replaceAll('_', ' ').toUpperCase()} • Manage verification, users, pricing, reviews and reports.'
-                : 'Manage verification, users, pricing, reviews and reports.',
+            subtitle: 'Use the browser console to manage SkillConnect.',
           ),
-          LoadView<Json>(
-            load: () async => await api.get('analytics/'),
-            builder: (data, reload) => StatsGrid(data: data),
-          ),
-          const Gap(),
           OutlinedButton.icon(
             onPressed: () async {
               final admin = Uri.parse(api.serverUrl).resolve('../admin/');

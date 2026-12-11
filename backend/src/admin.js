@@ -1,6 +1,7 @@
 import {
   reject,
   text,
+  email,
   integer,
   bool,
   amount,
@@ -8,6 +9,7 @@ import {
   publicUser,
   timestamp,
 } from "./validation.js";
+import { hashPassword, validatePassword } from "./auth.js";
 import {
   activatePromotion,
   presentedPromotion,
@@ -104,6 +106,41 @@ export function adminRoutes(app, db, config, auth) {
   //  POST  promotions cancel         — finance | super_admin
 
   const anyAdmin = [authenticate, staff];
+
+  app.post("/api/admin/staff/", authenticate, superAdmin, async (req, res) => {
+    const username = text(req.body.username, "username", 150);
+    if (!/^[\w.@+-]+$/.test(username))
+      reject("Use letters, numbers and . @ + - _ for your username.");
+    const address = email(req.body.email);
+    const adminRole = text(req.body.admin_role, "admin role", 20);
+    if (!["super_admin", "admin", "finance", "content"].includes(adminRole))
+      reject("Choose a valid admin role.");
+    const password = validatePassword(req.body.password, {
+      username,
+      email: address,
+    });
+    const hashedPassword = await hashPassword(password);
+    const user = await db.transaction(async (tx) => {
+      if (
+        await tx.one(
+          "SELECT id FROM users WHERE username=? OR LOWER(email)=?",
+          [username, address],
+        )
+      )
+        reject("Username or email is already registered.");
+      return tx.insert("users", {
+        username,
+        email: address,
+        password: hashedPassword,
+        role: "customer",
+        is_staff: 1,
+        admin_role: adminRole,
+        is_active: 1,
+        created_at: timestamp(),
+      });
+    });
+    res.status(201).json(publicUser(user));
+  });
 
   app.get("/api/admin/commission/settings/", ...anyAdmin, async (req, res) => {
     res.json(

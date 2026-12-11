@@ -8,7 +8,6 @@ import 'screens/discover.dart';
 import 'screens/activity.dart';
 import 'screens/account.dart';
 import 'screens/professional.dart';
-import 'screens/admin.dart';
 import 'screens/welcome.dart';
 
 final skillConnectNavigator = GlobalKey<NavigatorState>();
@@ -83,10 +82,7 @@ class _SkillConnectAppState extends State<SkillConnectApp> {
             ),
       home: widget.api.ready
           ? !widget.api.demoMode && !widget.api.signedIn
-                ? WelcomeScreen(
-                    api: widget.api,
-                    onEnterApp: () {},
-                  )
+                ? WelcomeScreen(api: widget.api, onEnterApp: () {})
                 : HomeShell(
                     key: ValueKey(
                       '${widget.api.serverUrl}:${widget.api.demoMode}:${widget.api.demoGeneration}:${widget.api.user?['id']}',
@@ -155,9 +151,6 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final api = widget.api;
-    if (!api.demoMode && api.user?['is_staff'] == true) {
-      return AdminPanelEntryScreen(api: api);
-    }
     if (api.push.pendingOpen && api.signedIn) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (ModalRoute.of(context)?.isCurrent == true) openNotifications();

@@ -76,6 +76,8 @@ The verification badge is controlled by staff. A professional cannot self-verify
 3. Apply only the staff role’s allowed actions; higher-level roles may have broader permission.
 4. Do not share staff credentials or use production data for classroom testing.
 
+A super admin can create another staff account from **Users → Create staff account** in the browser console. Enter a unique username, email, strong password, and the new account's role. The new staff member can then sign in at `/admin/`. Creating the first super admin on a new server still requires trusted server setup.
+
 The admin console is a browser interface; it is not a separate native staff app.
 
 ## 6. Offline demo

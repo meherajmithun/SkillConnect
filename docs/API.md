@@ -102,3 +102,5 @@ Use `category_ids` and `area_ids` for writable many-to-many relations. `categori
 Public discovery is available without registration. Protected requests return 401 without valid JWTs. Participant-only resources return 404 to outsiders. Validation errors return 400 with field/message details. Authentication and recovery are limited to 20 requests/hour per IP. General API traffic is limited to 2000/hour per IP. Counters are stored in the database and shared across instances.
 
 The JavaScript administration console is available at `/admin/`. It signs in through JWT authentication and calls staff-only `/api/admin/` endpoints. No public API can grant staff access. Administrator accounts are created through `npm run admin`.
+
+An authenticated super admin can create additional staff accounts with `POST /api/admin/staff/` using `username`, `email`, `password`, and `admin_role` (`super_admin`, `admin`, `finance`, or `content`). The browser console exposes this action in **Users → Create staff account**. The initial super admin must still be provisioned through trusted server setup.

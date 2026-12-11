@@ -6,7 +6,8 @@ import path from "node:path";
 import { configuration } from "../src/config.js";
 import { openDatabase } from "../src/db.js";
 import { createApp } from "../src/app.js";
-import { hashPassword } from "../src/auth.js";
+import { checkPassword, hashPassword } from "../src/auth.js";
+import { recoverAdminFromEnvironment } from "../src/admin-provisioning.js";
 import { timestamp } from "../src/validation.js";
 import { deliverPush } from "../src/push-worker.js";
 import sharp from "sharp";
@@ -632,7 +633,7 @@ test("customer booking lifecycle and exactly one completed-booking review", asyn
   await request(
     "POST",
     `bookings/${b.id}/status/`,
-    { status: "completed" },
+    { status: "completed", final_amount: "450.00" },
     world.proToken,
   );
   assert.equal(
@@ -1056,7 +1057,7 @@ test("review moderation changes public search rating and disabled accounts are h
   await request(
     "POST",
     `bookings/${b.id}/status/`,
-    { status: "completed" },
+    { status: "completed", final_amount: "450.00" },
     world.proToken,
   );
   const r = await request(
@@ -1525,7 +1526,7 @@ test("hardcoded admin roles enforce role-based access control (RBAC)", async () 
   await request(
     "POST",
     `bookings/${b.id}/status/`,
-    { status: "completed" },
+    { status: "completed", final_amount: "450.00" },
     world.proToken,
   );
   const rev = await request(
@@ -1670,5 +1671,130 @@ test("hardcoded admin roles enforce role-based access control (RBAC)", async () 
       )
     ).status,
     200,
+  );
+});
+
+test("only super admins can create staff accounts in the browser console", async () => {
+  const body = {
+    username: "facultyadmin",
+    email: "FacultyAdmin@example.com",
+    password: "StrongFacultyPass2026!",
+    admin_role: "admin",
+  };
+  assert.equal((await request("POST", "admin/staff/", body)).status, 401);
+  assert.equal(
+    (await request("POST", "admin/staff/", body, world.customerToken)).status,
+    403,
+  );
+  const created = await request("POST", "admin/staff/", body, world.staffToken);
+  assert.equal(created.status, 201);
+  assert.equal(created.data.is_staff, true);
+  assert.equal(created.data.admin_role, "admin");
+  assert.equal(created.data.email, "facultyadmin@example.com");
+  assert.equal("password" in created.data, false);
+  const row = await db.one("SELECT * FROM users WHERE id=?", [created.data.id]);
+  assert.ok(row.password.startsWith("scrypt$"));
+  assert.notEqual(row.password, body.password);
+  assert.equal(
+    (
+      await request("POST", "auth/login/", {
+        username: body.username,
+        password: body.password,
+      })
+    ).status,
+    200,
+  );
+  const adminToken = (
+    await request("POST", "auth/login/", {
+      username: body.username,
+      password: body.password,
+    })
+  ).data.access;
+  assert.equal(
+    (
+      await request(
+        "POST",
+        "admin/staff/",
+        {
+          ...body,
+          username: "secondadmin",
+          email: "secondadmin@example.com",
+        },
+        adminToken,
+      )
+    ).status,
+    403,
+  );
+  assert.equal(
+    (await request("POST", "admin/staff/", body, world.staffToken)).status,
+    400,
+  );
+  assert.equal(
+    (
+      await request(
+        "POST",
+        "admin/staff/",
+        {
+          ...body,
+          username: "different",
+          email: "different@example.com",
+          admin_role: "invalid",
+        },
+        world.staffToken,
+      )
+    ).status,
+    400,
+  );
+});
+
+test("one-time Railway recovery creates and updates a staff account", async () => {
+  const env = {
+    ADMIN_RECOVERY_ON_START: "true",
+    ADMIN_USERNAME: "hostedadmin",
+    ADMIN_EMAIL: "hostedadmin@example.com",
+    ADMIN_PASSWORD: "HostedSecurePass2026!",
+  };
+  assert.equal(
+    await recoverAdminFromEnvironment(db, {
+      ...env,
+      ADMIN_RECOVERY_ON_START: "false",
+    }),
+    false,
+  );
+  assert.equal(
+    await db.one("SELECT id FROM users WHERE username=?", [env.ADMIN_USERNAME]),
+    undefined,
+  );
+  assert.equal(await recoverAdminFromEnvironment(db, env), true);
+  const created = await db.one("SELECT * FROM users WHERE username=?", [
+    env.ADMIN_USERNAME,
+  ]);
+  assert.equal(created.is_staff, 1);
+  assert.equal(created.admin_role, "super_admin");
+  assert.equal(await checkPassword(env.ADMIN_PASSWORD, created.password), true);
+  assert.equal(await recoverAdminFromEnvironment(db, env), true);
+  const unchanged = await db.one(
+    "SELECT session_version FROM users WHERE id=?",
+    [created.id],
+  );
+  assert.equal(unchanged.session_version, created.session_version);
+  const changed = { ...env, ADMIN_PASSWORD: "UpdatedSecurePass2026!" };
+  assert.equal(
+    await recoverAdminFromEnvironment(db, {
+      ...changed,
+      ADMIN_RECOVERY_ON_START: undefined,
+      "ADMIN_RECOVERY_ON_START`": "true",
+    }),
+    true,
+  );
+  const updated = await db.one("SELECT * FROM users WHERE id=?", [created.id]);
+  assert.equal(updated.session_version, created.session_version + 1);
+  assert.equal(
+    await checkPassword(changed.ADMIN_PASSWORD, updated.password),
+    true,
+  );
+  await assert.rejects(
+    recoverAdminFromEnvironment(db, { ...env, ADMIN_USERNAME: "customer" }),
+    /non-staff account/,
   );
 });

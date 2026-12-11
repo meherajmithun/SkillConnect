@@ -17,7 +17,7 @@
       <p id="feedback" role="status"></p>
       <form id="login">
         <h1>Administrator sign in</h1>
-        <p>Use a staff account created with the Node.js admin command.</p>
+        <p>Sign in with your SkillConnect staff account.</p>
         <label
           >Username<input name="username" required autocomplete="username"
         /></label>
@@ -36,6 +36,7 @@
         <h2 id="heading"></h2>
         <p id="resource-note" class="resource-note" hidden></p>
         <button id="add" hidden>Add item</button>
+        <button id="create-staff" hidden>Create staff account</button>
         <div id="resource-tools" class="resource-tools" hidden>
           <label class="search-field">
             <span>Search this list</span>
@@ -64,5 +65,50 @@
         </div>
       </section>
     </main>
+    <dialog id="staff-dialog" aria-labelledby="staff-dialog-title">
+      <form id="staff-form">
+        <h2 id="staff-dialog-title">Create staff account</h2>
+        <p id="staff-feedback" role="alert" hidden></p>
+        <label
+          >Username<input
+            name="username"
+            required
+            maxlength="150"
+            autocomplete="off"
+        /></label>
+        <label
+          >Email<input
+            name="email"
+            type="email"
+            required
+            maxlength="254"
+            autocomplete="off"
+        /></label>
+        <label
+          >Password<input
+            name="password"
+            type="password"
+            required
+            minlength="8"
+            maxlength="128"
+            autocomplete="new-password"
+        /></label>
+        <label
+          >Staff role
+          <select name="admin_role" required>
+            <option value="admin">Admin</option>
+            <option value="finance">Finance</option>
+            <option value="content">Content</option>
+            <option value="super_admin">Super admin</option>
+          </select>
+        </label>
+        <div class="dialog-actions">
+          <button type="button" id="cancel-staff" class="secondary-button">
+            Cancel
+          </button>
+          <button type="submit">Create account</button>
+        </div>
+      </form>
+    </dialog>
   </body>
 </html>

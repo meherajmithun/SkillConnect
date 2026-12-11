@@ -92,6 +92,15 @@ To create a staff administrator, connect to the deployed API service with
 admin` command with `ADMIN_USERNAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` set
 privately for that command. Do not put the password in GitHub or screenshots.
 
+For setup without a terminal, set `ADMIN_USERNAME`, `ADMIN_EMAIL`, and
+`ADMIN_PASSWORD` in the API service's Railway Variables page. Set
+`ADMIN_RECOVERY_ON_START=true` and deploy the service. Startup creates the
+staff account if it is missing, or updates the existing staff account's
+password, role, and active status. Sign in at `/admin/`, then remove
+`ADMIN_RECOVERY_ON_START` (or set it to `false`) so later restarts do not
+reset that account. This recovery setting cannot convert a customer account
+into staff; use a different `ADMIN_USERNAME` and `ADMIN_EMAIL` if needed.
+
 Account signup does not require SMTP, but password reset and email verification
 do. To send mail from a team-owned mailbox, add `EMAIL_MODE=smtp`,
 `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`,
