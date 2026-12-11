@@ -25,7 +25,7 @@ export function createApp(db, config) {
       "X-Frame-Options": "DENY",
       "Referrer-Policy": "same-origin",
       "Content-Security-Policy":
-        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'",
+        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; frame-ancestors 'none'",
     });
     if (config.production)
       res.set(

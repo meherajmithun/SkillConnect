@@ -185,6 +185,14 @@ test("health, CORS, catalogue and Flutter response contract", async () => {
   const health = await request("GET", "health/");
   assert.equal(health.status, 200);
   assert.equal(health.data.backend, "nodejs");
+  const admin = await fetch(`${origin}/admin/`);
+  assert.equal(admin.status, 200);
+  assert.match(
+    admin.headers.get("content-security-policy"),
+    /img-src[^;]*https:\/\/tile\.openstreetmap\.org/,
+  );
+  assert.match(await admin.text(), /area-map\.js/);
+  assert.equal((await fetch(`${origin}/admin/area-map.js`)).status, 200);
   const categories = await request("GET", "categories/", null, null, {
     Origin: "http://localhost:8080",
   });

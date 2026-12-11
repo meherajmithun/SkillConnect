@@ -765,7 +765,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       labelText: 'Street address or nearby landmark',
                       hintText: 'House 12, Road 3, Mirpur, Dhaka',
                     ),
-                    validator: (value) => businessPin != null &&
+                    validator: (value) =>
+                        businessPin != null &&
                             (value == null || value.trim().isEmpty)
                         ? 'Add a street address or nearby landmark for your map pin.'
                         : null,

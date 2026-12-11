@@ -83,6 +83,7 @@ window.createAreaMapPicker = function createAreaMapPicker({
         const tile = document.createElement("img");
         tile.alt = "";
         tile.draggable = false;
+        tile.referrerPolicy = "strict-origin-when-cross-origin";
         tile.src = `https://tile.openstreetmap.org/${zoom}/${x}/${y}.png`;
         tile.style.left = `${x * 256 - origin.x + width / 2}px`;
         tile.style.top = `${y * 256 - origin.y + height / 2}px`;
