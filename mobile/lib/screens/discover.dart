@@ -47,6 +47,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   void find({int newPage = 1}) {
     page = newPage;
     final selectedArea = areas.where((a) => a['id'] == area).firstOrNull;
+    final areaHasLocation = validBusinessLocation(
+      selectedArea?['latitude'] as num?,
+      selectedArea?['longitude'] as num?,
+    );
     results = widget.api
         .get(
           'professionals/',
@@ -58,12 +62,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             if (area != null) 'area': area,
             if (available) 'available': true,
             if (search.text.trim().isNotEmpty) 'q': search.text.trim(),
-            if (selectedArea != null) ...{
-              'lat': selectedArea['latitude'],
+            if (areaHasLocation) ...{
+              'lat': selectedArea!['latitude'],
               'lng': selectedArea['longitude'],
             },
-            if (distance != null && selectedArea != null)
-              'max_distance': distance,
+            if (distance != null && areaHasLocation) 'max_distance': distance,
           },
         )
         .then((value) => Map<String, dynamic>.from(value));
@@ -92,6 +95,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       final connected = snapshot.hasData && !snapshot.hasError;
       final categories = snapshot.data?[0] ?? <Json>[];
       areas = snapshot.data?[1] ?? <Json>[];
+      final selectedArea = areas.where((a) => a['id'] == area).firstOrNull;
+      final areaHasLocation = validBusinessLocation(
+        selectedArea?['latitude'] as num?,
+        selectedArea?['longitude'] as num?,
+      );
       return PageBody(
         children: [
           Container(
@@ -316,7 +324,15 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       ? null
                       : (v) {
                           area = v;
-                          if (v == null) distance = null;
+                          final chosen = areas
+                              .where((item) => item['id'] == v)
+                              .firstOrNull;
+                          if (!validBusinessLocation(
+                            chosen?['latitude'] as num?,
+                            chosen?['longitude'] as num?,
+                          )) {
+                            distance = null;
+                          }
                           refresh();
                         },
                 ),
@@ -409,7 +425,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       DropdownMenuItem(value: 10, child: Text('Within 10 km')),
                       DropdownMenuItem(value: 20, child: Text('Within 20 km')),
                     ],
-                    onChanged: !connected || area == null
+                    onChanged: !connected || !areaHasLocation
                         ? null
                         : (v) {
                             distance = v;
@@ -449,7 +465,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               ],
             ),
           ),
-          if (area != null)
+          if (areaHasLocation)
             Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Text(
@@ -458,6 +474,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   fontSize: 12,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
+              ),
+            ),
+          if (area != null && !areaHasLocation)
+            const Padding(
+              padding: EdgeInsets.only(top: 10),
+              child: Text(
+                'This area needs a map center. You can still browse companies by area.',
               ),
             ),
           if (compare.isNotEmpty) ...[
@@ -736,7 +759,14 @@ class ProfessionalMap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final located = profiles
-        .where((p) => p['latitude'] != null && p['longitude'] != null)
+        .where(
+          (p) =>
+              p['location_valid'] != false &&
+              validBusinessLocation(
+                p['latitude'] as num?,
+                p['longitude'] as num?,
+              ),
+        )
         .toList();
     if (located.isEmpty) {
       return const EmptyState(
@@ -821,6 +851,13 @@ class ProfileScreen extends StatelessWidget {
       builder: (data, reload) {
         final p = data[0] as Json;
         final categories = p['categories'] as List;
+        final address = '${p['business_address'] ?? ''}'.trim();
+        final hasLocation =
+            p['location_valid'] != false &&
+            validBusinessLocation(
+              p['latitude'] as num?,
+              p['longitude'] as num?,
+            );
         return PageBody(
           width: 800,
           children: [
@@ -1104,8 +1141,9 @@ class ProfileScreen extends StatelessWidget {
                   ),
                 ),
               ),
-            if (p['latitude'] != null && p['longitude'] != null) ...[
-              const SectionTitle('Business location'),
+            const SectionTitle('Business location'),
+            if (address.isNotEmpty) ...[Text(address), const Gap(10)],
+            if (hasLocation) ...[
               SizedBox(
                 height: 250,
                 child: ClipRRect(
@@ -1117,7 +1155,27 @@ class ProfileScreen extends StatelessWidget {
                   ),
                 ),
               ),
-            ],
+              if (!api.demoMode) ...[
+                const Gap(10),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.directions_outlined),
+                  label: const Text('Open location in maps'),
+                  onPressed: () {
+                    final latitude = p['latitude'];
+                    final longitude = p['longitude'];
+                    launchUrl(
+                      Uri.parse(
+                        'https://www.openstreetmap.org/?mlat=$latitude&mlon=$longitude#map=16/$latitude/$longitude',
+                      ),
+                      mode: LaunchMode.externalApplication,
+                    );
+                  },
+                ),
+              ],
+            ] else
+              Text(
+                'The company has not confirmed a map pin yet. Service areas: ${(p['areas'] as List).map((a) => a['name']).join(', ')}.',
+              ),
             SectionTitle(
               'Customer reviews',
               subtitle:

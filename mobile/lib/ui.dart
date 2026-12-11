@@ -226,6 +226,15 @@ IconData serviceIcon(String? name) => switch (name) {
 
 String money(dynamic value) =>
     'BDT ${num.tryParse('$value')?.toStringAsFixed(2) ?? value}';
+bool validBusinessLocation(num? latitude, num? longitude) =>
+    latitude != null &&
+    longitude != null &&
+    latitude.isFinite &&
+    longitude.isFinite &&
+    latitude >= 20 &&
+    latitude <= 27 &&
+    longitude >= 87.5 &&
+    longitude <= 93;
 String dateLabel(dynamic value) {
   final d = DateTime.tryParse('$value')?.toLocal();
   if (d == null) return '—';
@@ -556,6 +565,13 @@ class ProfessionalCard extends StatelessWidget {
     final categories = profile['categories'] as List;
     final name = '${profile['business_name']}';
     final rating = (profile['rating'] as num?)?.toStringAsFixed(1) ?? 'New';
+    final address = '${profile['business_address'] ?? ''}'.trim();
+    final distance = profile['distance_km'] as num?;
+    final locationLabel = address.isNotEmpty
+        ? address
+        : distance != null
+        ? '${distance.toStringAsFixed(1)} km from the selected area'
+        : (profile['areas'] as List).map((a) => a['name']).join(' · ');
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final primaryColor = theme.colorScheme.primary;
@@ -684,11 +700,7 @@ class ProfessionalCard extends StatelessWidget {
                               : 360,
                         ),
                         child: Text(
-                          profile['distance_km'] != null
-                              ? '${profile['distance_km']} km away'
-                              : (profile['areas'] as List)
-                                    .map((a) => a['name'])
-                                    .join(' · '),
+                          locationLabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(

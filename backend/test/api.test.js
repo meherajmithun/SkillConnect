@@ -399,6 +399,50 @@ test("provider onboarding publishes selected services and areas for real custome
   );
 });
 
+test("invalid legacy company pins stay private until the provider sets a real location", async () => {
+  const search = `professionals/?area=${world.area.id}&lat=${world.area.latitude}&lng=${world.area.longitude}`;
+  await db.update("professionals", world.pro.id, {
+    latitude: 80,
+    longitude: 90,
+  });
+  const invalid = (await request("GET", search)).data.results[0];
+  assert.equal(invalid.location_valid, false);
+  assert.equal(invalid.latitude, null);
+  assert.equal(invalid.longitude, null);
+  assert.equal(invalid.distance_km, null);
+  const owner = (await request("GET", "profile/", null, world.proToken)).data;
+  assert.equal(owner.latitude, 80);
+  assert.equal(owner.location_valid, false);
+  assert.equal(
+    (
+      await request(
+        "PATCH",
+        "profile/",
+        { latitude: 80.1, longitude: 90 },
+        world.proToken,
+      )
+    ).status,
+    400,
+  );
+  const saved = await request(
+    "PATCH",
+    "profile/",
+    {
+      business_address: "Road 3, Mirpur 10, Dhaka",
+      latitude: 23.8223,
+      longitude: 90.3654,
+    },
+    world.proToken,
+  );
+  assert.equal(saved.status, 200);
+  const corrected = (await request("GET", search)).data.results[0];
+  assert.equal(corrected.business_address, "Road 3, Mirpur 10, Dhaka");
+  assert.equal(corrected.location_valid, true);
+  assert.equal(corrected.latitude, 23.8223);
+  assert.ok(corrected.distance_km < 5);
+  assert.equal(corrected.distance_km, Number(corrected.distance_km.toFixed(1)));
+});
+
 test("company registration and service details support distinct prices", async () => {
   const registered = await request("POST", "auth/register/", {
     username: "company_owner",
@@ -1751,6 +1795,17 @@ test("hardcoded admin roles enforce role-based access control (RBAC)", async () 
   );
 
   // Reference data (categories/areas/packages): super_admin ONLY
+  assert.equal(
+    (
+      await request(
+        "POST",
+        "admin/areas/",
+        { name: "Invalid center", city: "Dhaka", latitude: 90, longitude: 87 },
+        superToken,
+      )
+    ).status,
+    400,
+  );
   assert.equal(
     (
       await request(

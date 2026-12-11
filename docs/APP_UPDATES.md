@@ -1,4 +1,13 @@
-# App updates · version 2.2.0
+# App updates · version 2.2.1
+
+Version 2.2.1, build 21, lets companies add a public street address and choose
+their actual business location on a map. Customers can view the address and map
+pin on the company profile and open the pin in Maps. Invalid old coordinates
+are hidden until the company updates its pin; distance is shown only when both
+the company pin and selected area's center are valid. The production APK is
+`dist/SkillConnect-v2.2.1-production.apk`.
+
+## Earlier app updates
 
 Version 2.2.0, build 20, adds company names during provider registration,
 individual service prices, descriptions and durations, service-tagged projects,
@@ -6,11 +15,9 @@ service-specific and weekly availability, a provider setup checklist, saved
 account switching, booking progress, and clearer provider trust details. The
 production APK is `dist/SkillConnect-v2.2.0-production.apk`.
 
-The new service and availability features require the matching backend update.
+The new service, availability, and location features require the matching backend update.
 An APK installed before that deployment can still show existing data, but the
-new service settings will not save to the older API.
-
-## Earlier app updates
+new settings will not save to the older API.
 
 Version 2.1.9, build 19, refreshes the app colors in light and dark mode and
 improves the discovery filters, professional cards, activity tabs, and business

@@ -19,6 +19,7 @@ export function schema(postgres) {
     CREATE TABLE IF NOT EXISTS areas (id ${id}, name TEXT NOT NULL UNIQUE, city TEXT NOT NULL, latitude REAL NOT NULL, longitude REAL NOT NULL);
     CREATE TABLE IF NOT EXISTS professionals (
       id ${id}, user_id INTEGER NOT NULL UNIQUE REFERENCES users(id), business_name TEXT NOT NULL,
+      business_address TEXT NOT NULL DEFAULT '',
       bio TEXT NOT NULL DEFAULT '', skills TEXT NOT NULL DEFAULT '', experience_years INTEGER NOT NULL DEFAULT 0,
       available INTEGER NOT NULL DEFAULT 1, schedule_enabled INTEGER NOT NULL DEFAULT 0,
       verified INTEGER NOT NULL DEFAULT 0, starting_price TEXT NOT NULL DEFAULT '0.00', commission_due_date TEXT,

@@ -5,9 +5,11 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:mobile/api.dart';
 import 'package:mobile/main.dart';
 import 'package:mobile/screens/activity.dart';
+import 'package:mobile/screens/location_picker.dart';
 import 'package:mobile/screens/professional.dart';
 import 'package:mobile/screens/service_details.dart';
 
@@ -100,6 +102,50 @@ void main() {
     expect(submitted?['area_ids'], containsAll([1, 2]));
     expect(submitted?['category_ids'], [1]);
     expect(submitted?['business_name'], profile['business_name']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('company can place a business pin on the map at phone width', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    LatLng? chosen;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: FilledButton(
+              onPressed: () async {
+                chosen = await Navigator.push<LatLng>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const BusinessLocationPicker(
+                      initialCenter: LatLng(23.8223, 90.3654),
+                      offline: true,
+                    ),
+                  ),
+                );
+              },
+              child: const Text('Set pin'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Set pin'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(const Offset(160, 260));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(find.text('Business pin ready'), findsOneWidget);
+    await tester.tap(find.text('Use this location'));
+    await tester.pumpAndSettle();
+    expect(chosen, isNotNull);
+    expect(chosen!.latitude, inInclusiveRange(20, 27));
+    expect(chosen!.longitude, inInclusiveRange(87.5, 93));
     expect(tester.takeException(), isNull);
   });
 

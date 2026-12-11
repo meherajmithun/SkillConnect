@@ -249,6 +249,54 @@ export async function openDatabase(config) {
           throw err;
         }
       }
+      // Migration 6: a public business address for map and location details.
+      const migration6 = async (tx) => {
+        if (
+          await tx.one("SELECT version FROM schema_migrations WHERE version=6")
+        )
+          return;
+        if (postgres) {
+          await tx.query(
+            "ALTER TABLE professionals ADD COLUMN IF NOT EXISTS business_address TEXT NOT NULL DEFAULT ''",
+          );
+        } else {
+          const columns = await tx.all(
+            "SELECT name FROM pragma_table_info('professionals')",
+          );
+          if (!columns.some((item) => item.name === "business_address"))
+            await tx.query(
+              "ALTER TABLE professionals ADD COLUMN business_address TEXT NOT NULL DEFAULT ''",
+            );
+        }
+        await tx.query(
+          "INSERT INTO schema_migrations (version,applied_at) VALUES (6,?) ON CONFLICT(version) DO NOTHING",
+          [new Date().toISOString()],
+        );
+      };
+      if (postgres) {
+        const client = await pool.connect();
+        try {
+          await client.query("BEGIN");
+          await migration6(
+            connection((sql, params) => client.query(sql, params), true),
+          );
+          await client.query("COMMIT");
+        } catch (err) {
+          await client.query("ROLLBACK");
+          throw err;
+        } finally {
+          client.release();
+        }
+      } else {
+        sqlite.exec("BEGIN IMMEDIATE");
+        try {
+          await migration6(base);
+          sqlite.exec("COMMIT");
+        } catch (err) {
+          sqlite.exec("ROLLBACK");
+          throw err;
+        }
+      }
     },
     read: (task) => (postgres ? task(base) : enqueue(() => task(base))),
     transaction: (task) => {

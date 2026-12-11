@@ -134,11 +134,20 @@ class DemoStore {
       'Furniture repairs, custom shelves and careful woodwork.',
     ];
     final prices = [450, 2500, 800, 1200, 700, 600];
+    final addresses = [
+      'Road 3, Mirpur 10, Dhaka',
+      'Road 8, Dhanmondi, Dhaka',
+      'Sector 7, Uttara, Dhaka',
+      'Road 5, Mirpur, Dhaka',
+      'Sector 4, Uttara, Dhaka',
+      'Road 12, Dhanmondi, Dhaka',
+    ];
     for (var i = 0; i < businesses.length; i++) {
       store.rows('professionals').add({
         'id': i + 1,
         'user': i + 2,
         'business_name': businesses[i],
+        'business_address': addresses[i],
         'bio': descriptions[i],
         'skills': store.rows('categories')[i]['name'],
         'experience_years': 3 + i,
@@ -367,6 +376,7 @@ class DemoStore {
           )
           .length,
       'distance_km': distance,
+      'location_valid': row['latitude'] != null && row['longitude'] != null,
       'promoted': activePromotions.isNotEmpty,
     };
   }
@@ -567,6 +577,7 @@ class DemoStore {
             'user': row['id'],
             'business_name':
                 body['business_name'] ?? '${row['first_name']}’s business',
+            'business_address': '',
             'bio': '',
             'skills': '',
             'experience_years': 0,
@@ -762,6 +773,7 @@ class DemoStore {
       if (method == 'PATCH') {
         for (final key in [
           'business_name',
+          'business_address',
           'bio',
           'skills',
           'experience_years',

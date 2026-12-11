@@ -180,6 +180,33 @@ export async function ownProfile(db, user) {
   if (!pro) reject("Business profile not found.", 404);
   return pro;
 }
+// SkillConnect currently lists local services in Bangladesh. Treat old or
+// mistyped coordinates outside the supported region as an unset public pin.
+export function validBusinessLocation(latitude, longitude) {
+  return (
+    typeof latitude === "number" &&
+    typeof longitude === "number" &&
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    latitude >= 20 &&
+    latitude <= 27 &&
+    longitude >= 87.5 &&
+    longitude <= 93
+  );
+}
+function distanceKm(latitude, longitude, otherLatitude, otherLongitude) {
+  const radians = (value) => (value * Math.PI) / 180;
+  const difference =
+    Math.sin(radians(otherLatitude - latitude) / 2) ** 2 +
+    Math.cos(radians(latitude)) *
+      Math.cos(radians(otherLatitude)) *
+      Math.sin(radians(otherLongitude - longitude) / 2) ** 2;
+  return (
+    6371 *
+    2 *
+    Math.atan2(Math.sqrt(difference), Math.sqrt(Math.max(0, 1 - difference)))
+  );
+}
 export async function profile(db, pro, req, options = {}) {
   const user = await find(db, "users", pro.user_id);
   const commissionLocked =
@@ -214,22 +241,21 @@ export async function profile(db, pro, req, options = {}) {
           mediaOrigin.endsWith("/") ? mediaOrigin : `${mediaOrigin}/`,
         ).href
       : null;
-  let distance = null;
-  if (options.lat != null && pro.latitude != null) {
-    const radians = (v) => (v * Math.PI) / 180;
-    const a =
-      Math.sin(radians(pro.latitude - options.lat) / 2) ** 2 +
-      Math.cos(radians(options.lat)) *
-        Math.cos(radians(pro.latitude)) *
-        Math.sin(radians(pro.longitude - options.lng) / 2) ** 2;
-    distance =
-      6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a)));
-  }
+  const locationValid = validBusinessLocation(pro.latitude, pro.longitude);
+  const ownLocation = req.user?.id === pro.user_id;
+  const distance =
+    locationValid && validBusinessLocation(options.lat, options.lng)
+      ? Math.round(
+          distanceKm(options.lat, options.lng, pro.latitude, pro.longitude) *
+            10,
+        ) / 10
+      : null;
   return {
     id: pro.id,
     name: `${user.first_name} ${user.last_name}`.trim(),
     phone: user.phone,
     business_name: pro.business_name,
+    business_address: pro.business_address,
     bio: pro.bio,
     skills: pro.skills,
     experience_years: pro.experience_years,
@@ -240,8 +266,9 @@ export async function profile(db, pro, req, options = {}) {
     schedule_enabled: Boolean(pro.schedule_enabled),
     verified: Boolean(pro.verified),
     starting_price: pro.starting_price,
-    latitude: pro.latitude,
-    longitude: pro.longitude,
+    latitude: locationValid || ownLocation ? pro.latitude : null,
+    longitude: locationValid || ownLocation ? pro.longitude : null,
+    location_valid: locationValid,
     portfolio,
     rating: Number(reviews.rating || 0),
     review_count: Number(reviews.review_count),
@@ -706,6 +733,7 @@ export function marketplaceRoutes(app, db, config, auth) {
           values = {};
         for (const [key, max] of [
           ["business_name", 120],
+          ["business_address", 240],
           ["bio", 2000],
           ["skills", 500],
         ])
@@ -741,6 +769,13 @@ export function marketplaceRoutes(app, db, config, auth) {
               lng > 180))
         )
           reject("Supply both valid coordinates or leave both empty.");
+        if (
+          ("latitude" in b || "longitude" in b) &&
+          lat != null &&
+          (lat !== pro.latitude || lng !== pro.longitude) &&
+          !validBusinessLocation(lat, lng)
+        )
+          reject("Choose a business location in Bangladesh.");
         if ("latitude" in b || "longitude" in b)
           Object.assign(values, { latitude: lat, longitude: lng });
         if ("services" in b || "category_ids" in b) {

@@ -14,6 +14,7 @@ import {
   activatePromotion,
   presentedPromotion,
   presentedRequest,
+  validBusinessLocation,
 } from "./marketplace.js";
 import {
   commissionBalance,
@@ -362,7 +363,16 @@ export function adminRoutes(app, db, config, auth) {
       if (!Object.keys(data).length) reject("Supply an editable field.");
 
       const result = await db.transaction(async (tx) => {
-        await find(tx, resource, req.params.id);
+        const existing = await find(tx, resource, req.params.id);
+        if (
+          resource === "areas" &&
+          ("latitude" in data || "longitude" in data) &&
+          !validBusinessLocation(
+            data.latitude ?? existing.latitude,
+            data.longitude ?? existing.longitude,
+          )
+        )
+          reject("Choose an area center in Bangladesh.");
         const row = await tx.update(
           resource,
           integer(req.params.id, "ID"),
@@ -401,7 +411,11 @@ export function adminRoutes(app, db, config, auth) {
       )
         reject("Complete the required fields.");
       if (resource === "categories") data.icon ??= "handyman";
-      if (resource === "areas") data.city ??= "Dhaka";
+      if (resource === "areas") {
+        if (!validBusinessLocation(data.latitude, data.longitude))
+          reject("Choose an area center in Bangladesh.");
+        data.city ??= "Dhaka";
+      }
       res
         .status(201)
         .json(await db.transaction((tx) => tx.insert(resource, data)));

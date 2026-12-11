@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../api.dart';
 import '../ui.dart';
 import 'account.dart';
 import 'discover.dart';
 import 'calendar.dart';
+import 'location_picker.dart';
 import 'service_details.dart';
 
 import 'package:url_launcher/url_launcher.dart';
@@ -422,6 +424,14 @@ class _BusinessSetupCard extends StatelessWidget {
         EditProfileScreen(api: api, profile: profile),
       ),
       (
+        'Business location',
+        'Add a public address and map pin',
+        Icons.location_on_outlined,
+        '${profile['business_address'] ?? ''}'.trim().isNotEmpty &&
+            profile['location_valid'] == true,
+        EditProfileScreen(api: api, profile: profile),
+      ),
+      (
         'Service prices',
         'Price and description for each service',
         Icons.sell_outlined,
@@ -547,6 +557,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     fields = {
       for (final key in [
         'business_name',
+        'business_address',
         'bio',
         'skills',
         'experience_years',
@@ -554,7 +565,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         'latitude',
         'longitude',
       ])
-        key: TextEditingController(text: '${widget.profile[key] ?? ''}'),
+        key: TextEditingController(
+          text:
+              (key == 'latitude' || key == 'longitude') &&
+                  widget.profile['location_valid'] == false
+              ? ''
+              : '${widget.profile[key] ?? ''}',
+        ),
     };
     categoryIds = (widget.profile['categories'] as List)
         .map((e) => e['id'] as int)
@@ -721,8 +738,95 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   ),
                   const SectionTitle(
                     'Business location',
-                    subtitle: 'Optional coordinates for map visibility and distance filters.',
+                    subtitle: 'Customers can see this address and pin on your public profile.',
                   ),
+                  TextFormField(
+                    controller: fields['business_address'],
+                    maxLength: 240,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'Street address or nearby landmark',
+                      hintText: 'House 12, Road 3, Mirpur, Dhaka',
+                    ),
+                  ),
+                  const Gap(),
+                  if (widget.profile['location_valid'] == false &&
+                      widget.profile['latitude'] != null)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        'Your previous map pin is outside Bangladesh. Choose a new location to show customers the correct place.',
+                      ),
+                    ),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.map_outlined),
+                    label: Text(
+                      fields['latitude']!.text.isEmpty
+                          ? 'Choose location on map'
+                          : 'Move location pin',
+                    ),
+                    onPressed: () async {
+                      final latitude = double.tryParse(
+                        fields['latitude']!.text,
+                      );
+                      final longitude = double.tryParse(
+                        fields['longitude']!.text,
+                      );
+                      final currentPin =
+                          validBusinessLocation(latitude, longitude)
+                          ? LatLng(latitude!, longitude!)
+                          : null;
+                      final areaCenter = snapshot.data![1]
+                          .where((a) => areaIds.contains(a['id']))
+                          .where(
+                            (a) => validBusinessLocation(
+                              a['latitude'] as num?,
+                              a['longitude'] as num?,
+                            ),
+                          )
+                          .firstOrNull;
+                      final center =
+                          currentPin ??
+                          (areaCenter == null
+                              ? const LatLng(23.8103, 90.4125)
+                              : LatLng(
+                                  (areaCenter['latitude'] as num).toDouble(),
+                                  (areaCenter['longitude'] as num).toDouble(),
+                                ));
+                      final pin = await Navigator.push<LatLng>(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => BusinessLocationPicker(
+                            initialCenter: center,
+                            initialPin: currentPin,
+                            offline: widget.api.demoMode,
+                          ),
+                        ),
+                      );
+                      if (pin != null && context.mounted) {
+                        setState(() {
+                          fields['latitude']!.text = pin.latitude
+                              .toStringAsFixed(6);
+                          fields['longitude']!.text = pin.longitude
+                              .toStringAsFixed(6);
+                        });
+                      }
+                    },
+                  ),
+                  if (fields['latitude']!.text.isNotEmpty) ...[
+                    const Gap(8),
+                    Text(
+                      'Pin: ${fields['latitude']!.text}, ${fields['longitude']!.text}',
+                    ),
+                    TextButton.icon(
+                      onPressed: () => setState(() {
+                        fields['latitude']!.clear();
+                        fields['longitude']!.clear();
+                      }),
+                      icon: const Icon(Icons.close),
+                      label: const Text('Remove map pin'),
+                    ),
+                  ],
                   TextButton.icon(
                     icon: const Icon(Icons.refresh),
                     label: const Text('Refresh services and areas'),
@@ -732,25 +836,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         widget.api.list('areas/'),
                       ]),
                     ),
-                  ),
-                  TextFormField(
-                    controller: fields['latitude'],
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                      signed: true,
-                    ),
-                    decoration: const InputDecoration(labelText: 'Latitude'),
-                    validator: (v) => coordinateValidator(v, 90),
-                  ),
-                  const Gap(),
-                  TextFormField(
-                    controller: fields['longitude'],
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                      signed: true,
-                    ),
-                    decoration: const InputDecoration(labelText: 'Longitude'),
-                    validator: (v) => coordinateValidator(v, 180),
                   ),
                   const Gap(24),
                   ActionButton(
@@ -774,6 +859,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       }
                       await widget.api.patch('profile/', {
                         'business_name': fields['business_name']!.text.trim(),
+                        'business_address': fields['business_address']!.text
+                            .trim(),
                         'bio': fields['bio']!.text.trim(),
                         'skills': fields['skills']!.text.trim(),
                         'experience_years': int.parse(
@@ -799,13 +886,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       },
     ),
   );
-  String? coordinateValidator(String? value, double bound) {
-    if (value == null || value.isEmpty) return null;
-    final n = double.tryParse(value);
-    return n == null || !n.isFinite || n < -bound || n > bound
-        ? 'Enter a coordinate from -$bound to $bound.'
-        : null;
-  }
 }
 
 class AddPortfolioScreen extends StatefulWidget {
