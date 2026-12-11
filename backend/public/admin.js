@@ -141,18 +141,20 @@ function editFields(resourceName, row) {
     resourceName === "categories"
       ? ["name", "icon", ...(row ? ["active"] : [])]
       : resourceName === "areas"
-        ? ["name", "city", "latitude", "longitude"]
+        ? ["name", "city", "map_location"]
         : ["name", "days", "price", ...(row ? ["active"] : [])];
   return fields.map((key) => ({
     name: key,
-    label: key.replaceAll("_", " "),
-    type: ["days", "latitude", "longitude", "price"].includes(key)
-      ? "number"
-      : "text",
+    label:
+      key === "map_location" ? "Area centre on map" : key.replaceAll("_", " "),
+    type:
+      key === "map_location"
+        ? "map"
+        : ["days", "price"].includes(key)
+          ? "number"
+          : "text",
     step: key === "days" ? "1" : "any",
     ...(key === "days" || key === "price" ? { min: "1" } : {}),
-    ...(key === "latitude" ? { min: "-90", max: "90" } : {}),
-    ...(key === "longitude" ? { min: "-180", max: "180" } : {}),
     ...(key === "active"
       ? {
           options: [
@@ -166,7 +168,9 @@ function editFields(resourceName, row) {
         ? [true, 1, "true", "1"].includes(row[key])
           ? "true"
           : "false"
-        : row?.[key],
+        : key === "map_location"
+          ? { latitude: row?.latitude, longitude: row?.longitude }
+          : row?.[key],
   }));
 }
 function itemName(resourceName) {
@@ -178,14 +182,23 @@ function itemName(resourceName) {
 }
 function fieldValues(fields, values) {
   return Object.fromEntries(
-    fields.map(({ name, type }) => [
-      name,
-      name === "active"
-        ? values[name] === "true"
-        : type === "number"
-          ? Number(values[name])
-          : values[name].trim(),
-    ]),
+    fields.flatMap(({ name, type }) =>
+      type === "map"
+        ? [
+            ["latitude", Number(values.latitude)],
+            ["longitude", Number(values.longitude)],
+          ]
+        : [
+            [
+              name,
+              name === "active"
+                ? values[name] === "true"
+                : type === "number"
+                  ? Number(values[name])
+                  : values[name].trim(),
+            ],
+          ],
+    ),
   );
 }
 function recordValue(key, value) {
@@ -231,6 +244,37 @@ function actionDialog({ title, description = "", fields = [], submitLabel }) {
   for (const field of fields) {
     const label = document.createElement("label");
     label.textContent = field.label;
+    if (field.type === "map") {
+      label.className = "map-field";
+      const latitude = document.createElement("input");
+      latitude.type = "hidden";
+      latitude.name = "latitude";
+      const longitude = document.createElement("input");
+      longitude.type = "hidden";
+      longitude.name = "longitude";
+      const status = document.createElement("span");
+      status.className = "map-status";
+      const map = window.createAreaMapPicker({
+        latitude: field.value?.latitude,
+        longitude: field.value?.longitude,
+        onSelect: (point) => {
+          latitude.value = String(point.latitude);
+          longitude.value = String(point.longitude);
+          status.textContent = "Area centre selected on the map.";
+        },
+      });
+      status.textContent =
+        map.dataset.selected === "true"
+          ? "Area centre selected on the map."
+          : "Tap or drag the map to choose the area centre.";
+      if (map.dataset.selected === "true") {
+        latitude.value = String(field.value.latitude);
+        longitude.value = String(field.value.longitude);
+      }
+      label.append(map, status, latitude, longitude);
+      container.append(label);
+      continue;
+    }
     let control;
     if (field.options) {
       control = document.createElement("select");
@@ -253,6 +297,12 @@ function actionDialog({ title, description = "", fields = [], submitLabel }) {
     let values = null;
     const submit = (event) => {
       event.preventDefault();
+      const mapStatus = container.querySelector(".map-status");
+      if (mapStatus && !form.elements.latitude.value) {
+        mapStatus.textContent =
+          "Choose the area centre on the map before saving.";
+        return;
+      }
       values = Object.fromEntries(new FormData(form));
       dialog.close();
     };
@@ -411,6 +461,8 @@ async function load() {
             "updated_at",
             "entries",
             "payments",
+            "latitude",
+            "longitude",
             ...(resource === "commissions" ? ["due_at"] : []),
           ].includes(k),
       )

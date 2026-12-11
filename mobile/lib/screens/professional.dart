@@ -568,6 +568,7 @@ class EditProfileScreen extends StatefulWidget {
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final form = GlobalKey<FormState>();
   late final Map<String, TextEditingController> fields;
+  LatLng? businessPin;
   late final Set<int> categoryIds, areaIds;
   late Future<List<List<Json>>> catalogs;
   @override
@@ -581,17 +582,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         'skills',
         'experience_years',
         'starting_price',
-        'latitude',
-        'longitude',
       ])
-        key: TextEditingController(
-          text:
-              (key == 'latitude' || key == 'longitude') &&
-                  widget.profile['location_valid'] == false
-              ? ''
-              : '${widget.profile[key] ?? ''}',
-        ),
+        key: TextEditingController(text: '${widget.profile[key] ?? ''}'),
     };
+    final latitude = widget.profile['latitude'] as num?;
+    final longitude = widget.profile['longitude'] as num?;
+    if (validBusinessLocation(latitude, longitude)) {
+      businessPin = LatLng(latitude!.toDouble(), longitude!.toDouble());
+    }
     categoryIds = (widget.profile['categories'] as List)
         .map((e) => e['id'] as int)
         .toSet();
@@ -767,6 +765,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       labelText: 'Street address or nearby landmark',
                       hintText: 'House 12, Road 3, Mirpur, Dhaka',
                     ),
+                    validator: (value) => businessPin != null &&
+                            (value == null || value.trim().isEmpty)
+                        ? 'Add a street address or nearby landmark for your map pin.'
+                        : null,
                   ),
                   const Gap(),
                   if (widget.profile['location_valid'] == false &&
@@ -780,21 +782,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   OutlinedButton.icon(
                     icon: const Icon(Icons.map_outlined),
                     label: Text(
-                      fields['latitude']!.text.isEmpty
+                      businessPin == null
                           ? 'Choose location on map'
                           : 'Move location pin',
                     ),
                     onPressed: () async {
-                      final latitude = double.tryParse(
-                        fields['latitude']!.text,
-                      );
-                      final longitude = double.tryParse(
-                        fields['longitude']!.text,
-                      );
-                      final currentPin =
-                          validBusinessLocation(latitude, longitude)
-                          ? LatLng(latitude!, longitude!)
-                          : null;
                       final areaCenter = snapshot.data![1]
                           .where((a) => areaIds.contains(a['id']))
                           .where(
@@ -805,7 +797,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           )
                           .firstOrNull;
                       final center =
-                          currentPin ??
+                          businessPin ??
                           (areaCenter == null
                               ? const LatLng(23.8103, 90.4125)
                               : LatLng(
@@ -817,31 +809,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         MaterialPageRoute(
                           builder: (_) => BusinessLocationPicker(
                             initialCenter: center,
-                            initialPin: currentPin,
+                            initialPin: businessPin,
                             offline: widget.api.demoMode,
                           ),
                         ),
                       );
                       if (pin != null && context.mounted) {
-                        setState(() {
-                          fields['latitude']!.text = pin.latitude
-                              .toStringAsFixed(6);
-                          fields['longitude']!.text = pin.longitude
-                              .toStringAsFixed(6);
-                        });
+                        setState(() => businessPin = pin);
                       }
                     },
                   ),
-                  if (fields['latitude']!.text.isNotEmpty) ...[
+                  if (businessPin != null) ...[
                     const Gap(8),
-                    Text(
-                      'Pin: ${fields['latitude']!.text}, ${fields['longitude']!.text}',
-                    ),
+                    const Text('Map pin selected for your business.'),
                     TextButton.icon(
-                      onPressed: () => setState(() {
-                        fields['latitude']!.clear();
-                        fields['longitude']!.clear();
-                      }),
+                      onPressed: () => setState(() => businessPin = null),
                       icon: const Icon(Icons.close),
                       label: const Text('Remove map pin'),
                     ),
@@ -868,14 +850,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         );
                         return;
                       }
-                      if (fields['latitude']!.text.isEmpty !=
-                          fields['longitude']!.text.isEmpty) {
-                        showMessage(
-                          context,
-                          'Add both coordinates or leave both empty.',
-                        );
-                        return;
-                      }
                       await widget.api.patch('profile/', {
                         'business_name': fields['business_name']!.text.trim(),
                         'business_address': fields['business_address']!.text
@@ -886,8 +860,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           fields['experience_years']!.text,
                         ),
                         'starting_price': fields['starting_price']!.text.trim(),
-                        'latitude': double.tryParse(fields['latitude']!.text),
-                        'longitude': double.tryParse(fields['longitude']!.text),
+                        'latitude': businessPin?.latitude,
+                        'longitude': businessPin?.longitude,
                         'category_ids': categoryIds.toList(),
                         'area_ids': areaIds.toList(),
                       });

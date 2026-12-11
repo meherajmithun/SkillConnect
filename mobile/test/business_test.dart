@@ -94,6 +94,9 @@ void main() {
     );
     await tester.tap(find.text('Edit profile'));
     await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextFormField, 'Latitude'), findsNothing);
+    expect(find.widgetWithText(TextFormField, 'Longitude'), findsNothing);
+    expect(find.text('Street address or nearby landmark'), findsOneWidget);
     await tester.ensureVisible(find.text('Uttara, Dhaka'));
     await tester.tap(find.text('Uttara, Dhaka'));
     await tester.ensureVisible(find.text('Save business profile'));
@@ -141,6 +144,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
     expect(find.text('Business pin ready'), findsOneWidget);
+    expect(
+      find.text('Your business pin is set. Tap another spot to move it.'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Use this location'));
     await tester.pumpAndSettle();
     expect(chosen, isNotNull);

@@ -114,7 +114,7 @@ class _BusinessLocationPickerState extends State<BusinessLocationPicker> {
                     Text(
                       pin == null
                           ? 'Tap your office or business location. Customers will see this pin on your public profile.'
-                          : '${pin!.latitude.toStringAsFixed(5)}, ${pin!.longitude.toStringAsFixed(5)}',
+                          : 'Your business pin is set. Tap another spot to move it.',
                     ),
                     const Gap(14),
                     FilledButton.icon(

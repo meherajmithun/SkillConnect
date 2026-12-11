@@ -1,4 +1,13 @@
-# App updates · version 2.2.2
+# App updates · version 2.2.3
+
+Version 2.2.3, build 23, removes numeric location details from the provider
+setup and map picker. Companies choose a pin on the map and add a street address
+or landmark for customers. Staff set area centres with a map in the admin board;
+area lists no longer display latitude or longitude columns. Coordinates remain
+internal for maps and distance calculations. The production APK is
+`dist/SkillConnect-v2.2.3-production.apk`.
+
+## Earlier app updates
 
 Version 2.2.2, build 22, improves customer discovery with live service-name
 search, a visible service-area selector, compact service choices, and a focused
@@ -7,8 +16,6 @@ and label comparison clearly. The provider dashboard shows availability and
 location status beside the business name and moves activity totals higher.
 The administrator board uses compact, expandable record cards on phones.
 The production APK is `dist/SkillConnect-v2.2.2-production.apk`.
-
-## Earlier app updates
 
 Version 2.2.1, build 21, lets companies add a public street address and choose
 their actual business location on a map. Customers can view the address and map
