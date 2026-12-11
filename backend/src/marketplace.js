@@ -629,13 +629,12 @@ export function marketplaceRoutes(app, db, config, auth) {
           : null;
         const all = pro.available
           ? await tx.all(
-              "SELECT * FROM slots WHERE professional_id=? AND starts_at>? AND starts_at<=? AND (? IS NULL OR category_id IS NULL OR category_id=?) ORDER BY starts_at",
+              `SELECT * FROM slots WHERE professional_id=? AND starts_at>? AND starts_at<=?${category == null ? "" : " AND (category_id IS NULL OR category_id=?)"} ORDER BY starts_at`,
               [
                 pro.id,
                 timestamp(),
                 new Date(Date.now() + 90 * 86400000).toISOString(),
-                category,
-                category,
+                ...(category == null ? [] : [category]),
               ],
             )
           : [];
