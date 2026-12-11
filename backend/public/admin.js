@@ -15,6 +15,7 @@ const resources = [
   "reports",
   "commissions",
 ];
+const nameOnlyResources = new Set(["categories", "areas", "packages"]);
 
 function hasRole(...roles) {
   const role = currentUser?.admin_role || "super_admin";
@@ -286,6 +287,10 @@ async function load() {
     "Set a due date for an individual business. Unset dates use the standard daily deadline.";
   const tools = $("resource-tools");
   tools.hidden = data.results.length === 0;
+  const nameOnlySearch = nameOnlyResources.has(resource);
+  $("search").placeholder = nameOnlySearch
+    ? "Search by name"
+    : "Search by name, email, or ID";
   $("search").value = "";
   const filter = $("filter");
   filter.replaceChildren(new Option("All records", ""));
@@ -412,7 +417,9 @@ async function load() {
   for (const row of data.results) {
     const tr = document.createElement("tr");
     tr.className = "record-row";
-    tr.dataset.search = JSON.stringify(row).toLowerCase();
+    tr.dataset.search = nameOnlySearch
+      ? String(row.name ?? "").toLowerCase()
+      : JSON.stringify(row).toLowerCase();
     tr.dataset.record = JSON.stringify(row);
     for (const key of keys) {
       const td = document.createElement("td");
