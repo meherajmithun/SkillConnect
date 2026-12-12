@@ -581,7 +581,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Text(
-                'Distances are measured from the selected area’s center.',
+                'Distances are straight-line estimates from the selected area’s centre.',
                 style: TextStyle(
                   fontSize: 12,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -672,14 +672,60 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                         'Try another service or area, or broaden your filters.',
                       ),
                     if (map && rows.isNotEmpty) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.map_outlined,
+                              color: teal,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                areaHasLocation
+                                    ? 'Companies near ${selectedArea!['name']}'
+                                    : 'Company locations',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       SizedBox(
-                        height: 360,
+                        height: 390,
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(20),
                           child: ProfessionalMap(
                             profiles: rows,
                             onTap: open,
                             offline: widget.api.demoMode,
+                            areaCenter: areaHasLocation
+                                ? LatLng(
+                                    (selectedArea!['latitude'] as num)
+                                        .toDouble(),
+                                    (selectedArea['longitude'] as num)
+                                        .toDouble(),
+                                  )
+                                : null,
+                            areaName: areaHasLocation
+                                ? '${selectedArea!['name']}'
+                                : null,
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          areaHasLocation
+                              ? 'Teal marks the ${selectedArea!['name']} area centre. Dotted lines show direct distance, not travel routes. Tap a company pin to view its profile.'
+                              : 'Tap a company pin to view its profile. Select a service area to see direct distances.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -869,11 +915,15 @@ class ProfessionalMap extends StatelessWidget {
   final List<Json> profiles;
   final void Function(Json) onTap;
   final bool offline;
+  final LatLng? areaCenter;
+  final String? areaName;
   const ProfessionalMap({
     super.key,
     required this.profiles,
     required this.onTap,
     this.offline = false,
+    this.areaCenter,
+    this.areaName,
   });
   @override
   Widget build(BuildContext context) {
@@ -893,13 +943,30 @@ class ProfessionalMap extends StatelessWidget {
         'These professionals have not added a map location.',
       );
     }
-    return FlutterMap(
-      options: MapOptions(
-        initialCenter: LatLng(
-          (located.first['latitude'] as num).toDouble(),
-          (located.first['longitude'] as num).toDouble(),
+    final pins = [
+      for (final p in located)
+        LatLng(
+          (p['latitude'] as num).toDouble(),
+          (p['longitude'] as num).toDouble(),
         ),
-        initialZoom: 12,
+    ];
+    final cameraPoints = [?areaCenter, ...pins];
+    return FlutterMap(
+      key: ValueKey(
+        cameraPoints
+            .map((point) => '${point.latitude},${point.longitude}')
+            .join('|'),
+      ),
+      options: MapOptions(
+        initialCenter: areaCenter ?? pins.first,
+        initialZoom: 13,
+        initialCameraFit: cameraPoints.length > 1
+            ? CameraFit.coordinates(
+                coordinates: cameraPoints,
+                padding: const EdgeInsets.fromLTRB(56, 90, 56, 90),
+                maxZoom: 14,
+              )
+            : null,
       ),
       children: [
         if (offline)
@@ -918,20 +985,102 @@ class ProfessionalMap extends StatelessWidget {
             urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
             userAgentPackageName: 'com.skillconnect.mobile',
           ),
+        if (areaCenter != null)
+          PolylineLayer(
+            polylines: [
+              for (final pin in pins)
+                Polyline(
+                  points: [areaCenter!, pin],
+                  strokeWidth: 3,
+                  color: blue.withValues(alpha: .75),
+                  pattern: const StrokePattern.dotted(),
+                ),
+            ],
+          ),
         MarkerLayer(
           markers: [
-            for (final p in located)
+            if (areaCenter != null)
               Marker(
-                point: LatLng(
-                  (p['latitude'] as num).toDouble(),
-                  (p['longitude'] as num).toDouble(),
+                point: areaCenter!,
+                width: 108,
+                height: 90,
+                child: Tooltip(
+                  message: '${areaName ?? 'Selected'} area centre',
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: teal,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 3),
+                          boxShadow: const [
+                            BoxShadow(color: Color(0x55091B28), blurRadius: 8),
+                          ],
+                        ),
+                        child: const Icon(
+                          Icons.my_location,
+                          color: Colors.white,
+                          size: 23,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      const _MapPinLabel('Area centre', color: teal),
+                    ],
+                  ),
                 ),
-                width: 48,
-                height: 48,
-                child: IconButton(
-                  tooltip: p['business_name'],
-                  onPressed: () => onTap(p),
-                  icon: const Icon(Icons.location_on, color: blue, size: 40),
+              ),
+            for (var index = 0; index < located.length; index++)
+              Marker(
+                point: pins[index],
+                width: 104,
+                height: 82,
+                child: Tooltip(
+                  message:
+                      '${located[index]['business_name'] ?? 'Company'}${located[index]['distance_km'] is num ? ', ${(located[index]['distance_km'] as num).toStringAsFixed(1)} km from ${areaName ?? 'the selected area'} centre' : ''}',
+                  child: Semantics(
+                    label:
+                        'View ${located[index]['business_name'] ?? 'company'} profile on map',
+                    button: true,
+                    child: InkWell(
+                      onTap: () => onTap(located[index]),
+                      borderRadius: BorderRadius.circular(18),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: blue,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.white, width: 3),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x55091B28),
+                                  blurRadius: 8,
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.storefront_outlined,
+                              color: Colors.white,
+                              size: 23,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          if (areaCenter != null &&
+                              located[index]['distance_km'] is num)
+                            _MapPinLabel(
+                              '${(located[index]['distance_km'] as num).toStringAsFixed(1)} km',
+                              color: night,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
           ],
@@ -953,6 +1102,30 @@ class ProfessionalMap extends StatelessWidget {
       ],
     );
   }
+}
+
+class _MapPinLabel extends StatelessWidget {
+  final String label;
+  final Color color;
+  const _MapPinLabel(this.label, {required this.color});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: Colors.white, width: 1.5),
+    ),
+    child: Text(
+      label,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 10,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
 }
 
 class ProfileScreen extends StatelessWidget {

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
@@ -9,7 +10,9 @@ import 'package:mobile/api.dart';
 import 'package:mobile/main.dart';
 import 'package:mobile/screens/account.dart';
 import 'package:mobile/screens/activity.dart';
+import 'package:mobile/screens/discover.dart';
 import 'package:mobile/ui.dart';
+import 'package:latlong2/latlong.dart';
 
 const profile = <String, dynamic>{
   'id': 1,
@@ -210,6 +213,55 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.ensureVisible(find.text('Rahim Electrical Works'));
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('Discovery map fits an area and two company pins on a phone', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final companies = [
+      {...profile, 'latitude': 23.84, 'longitude': 90.37, 'distance_km': 2.4},
+      {
+        ...profile,
+        'id': 2,
+        'business_name': 'Dhaka Home Care',
+        'latitude': 23.88,
+        'longitude': 90.39,
+        'distance_km': 7.2,
+      },
+    ];
+    String? opened;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: appTheme(),
+        home: Scaffold(
+          body: SizedBox(
+            height: 390,
+            child: ProfessionalMap(
+              profiles: companies,
+              areaCenter: const LatLng(23.82, 90.36),
+              areaName: 'Mirpur',
+              offline: true,
+              onTap: (company) => opened = company['business_name'] as String,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+    expect(map.options.initialCameraFit, isNotNull);
+    expect(find.byType(PolylineLayer), findsOneWidget);
+    expect(find.text('Area centre'), findsOneWidget);
+    expect(find.text('2.4 km'), findsOneWidget);
+    expect(find.text('7.2 km'), findsOneWidget);
+    await tester.tap(
+      find.byTooltip('Rahim Electrical Works, 2.4 km from Mirpur centre'),
+    );
+    expect(opened, 'Rahim Electrical Works');
     expect(tester.takeException(), isNull);
   });
   testWidgets('A saved customer session opens discovery directly', (

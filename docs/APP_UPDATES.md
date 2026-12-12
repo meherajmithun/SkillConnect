@@ -1,4 +1,13 @@
-# App updates · version 2.2.3
+# App updates · version 2.2.4
+
+Version 2.2.4, build 24, shows customer search results on a fitted map with
+company pins and a distinct marker for the selected service area centre. Dotted
+lines and distance badges show straight-line estimates between the area centre
+and each company; tapping a company pin opens its profile. The map also works
+without an area selection. The production APK is
+`dist/SkillConnect-v2.2.4-production.apk`.
+
+## Earlier app updates
 
 Version 2.2.3, build 23, removes numeric location details from the provider
 setup and map picker. Companies choose a pin on the map and add a street address
@@ -6,8 +15,6 @@ or landmark for customers. Staff set area centres with a map in the admin board;
 area lists no longer display latitude or longitude columns. Coordinates remain
 internal for maps and distance calculations. The production APK is
 `dist/SkillConnect-v2.2.3-production.apk`.
-
-## Earlier app updates
 
 Version 2.2.2, build 22, improves customer discovery with live service-name
 search, a visible service-area selector, compact service choices, and a focused
